@@ -15,13 +15,13 @@ export function HowItWorks() {
     <section id="how" className="scroll-mt-20 px-4 py-14 sm:py-20 lg:px-8">
       <SectionHead titleKey="website.howTitle" subKey="website.howSub" />
       <div className="relative mx-auto mt-10 max-w-6xl">
-        <span aria-hidden className="pointer-events-none absolute inset-x-[16%] top-11 hidden border-t-2 border-dashed border-brand-200 md:block" />
+        <span aria-hidden className="pk-flow-x pointer-events-none absolute inset-x-[16%] top-11 hidden md:block" />
         <ol className="relative grid gap-4 md:grid-cols-3 md:gap-6">
           {STEPS.map((s, i) => {
             const Icon = s.icon
             return (
               <Reveal as="li" key={s.title} delay={i * 0.1} className="relative">
-                <div className="flex h-full flex-col rounded-[1.75rem] bg-white p-5 shadow-card ring-1 ring-line sm:p-6">
+                <div className="pk-card pk-card-hover flex h-full flex-col rounded-[1.75rem] p-5 sm:p-6">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex size-[3.25rem] shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-md">
                       <Icon className="size-6" aria-hidden />

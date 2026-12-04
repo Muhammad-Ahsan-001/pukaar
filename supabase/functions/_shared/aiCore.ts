@@ -8,7 +8,12 @@
 //                                                 Responses API strict json_schema on MODELS[role] with EFFORT[role].
 //   isQuotaError(e)                               true for AiError('ai_quota') and OpenAIError quota errors.
 //   QUOTA_MESSAGE                                 friendly bilingual text for the 503 'ai_quota' body.
+//
+// Demo-safe mode (spec §11, demoSafe.ts): when app_config 'demo_safe' is on and the input is a scripted demo input,
+// structured() serves the cached response if OpenAI fails or takes > 8 s (trace status 'cached'). Off by default;
+// every other input, and every input while it is off, takes the normal path below unchanged.
 
+import { demoCacheFor, runDemoSafe } from './demoSafe.ts'
 import { EFFORT, MODELS } from './models.ts'
 import { OpenAIError, responsesJson, type InputContent } from './openai.ts'
 import type { AiMeta } from './types.ts'
@@ -111,6 +116,12 @@ export interface StructuredOptions<T> {
 
 /** One strict-JSON Responses call on MODELS[role] (primary -> fallback) with EFFORT[role]. */
 export async function structured<T>(o: StructuredOptions<T>): Promise<{ value: T; meta: AiMeta }> {
+  const hit = demoCacheFor(o.task, o.instructions, o.input)
+  if (!hit) return await structuredLive(o)
+  return await runDemoSafe<T>(o.task, hit, () => structuredLive(o), { timeoutMs: o.timeoutMs, validate: o.validate })
+}
+
+async function structuredLive<T>(o: StructuredOptions<T>): Promise<{ value: T; meta: AiMeta }> {
   const models = MODELS[o.role]
   const effort = EFFORT[o.role]
   const content: InputContent[] = typeof o.input === 'string' ? [{ type: 'input_text', text: o.input }] : o.input

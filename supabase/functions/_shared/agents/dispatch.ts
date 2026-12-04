@@ -9,14 +9,25 @@
 //                      low/food) or declined -> alert the next unit (escalation_level + 1), tell Command + reporters,
 //                      trace escalate; at MAX_ESCALATION_LEVEL or with no next unit -> trace no_unit + Command alert.
 //                      Idempotent: each assignment escalates once (escalated_at is claimed atomically).
+// Phase 2 (P2-coord, spec §8): score = suitability (type rank x capability needs) x availability (open alerts,
+//   acknowledged load) x road ETA (OSRM via ../osrm.ts, straight-line fallback) -> trace score_units with every factor;
+//   conflict flags (one unit holding 2 critical alerts, no free unit in the area) -> trace conflict + command_flags;
+//   then the Care Coordinator (./careCoordinator.ts) adds cross-module units (1122 + capable hospital + O- standby,
+//   flood: 1122 + water + NGO). Dispatch-first and the find_responders_v2 / find_responders fallbacks are unchanged.
 import type { ActionCard, ActionKind, ActionStatus, Category, LocationMode, OrgType, Urgency } from '../contract.ts'
-import { ackTimeoutS, ESCALATION_MAX_AGE_S, MAX_ESCALATION_LEVEL, ORG_TYPE_PREFERENCE, ROUTE_MAX_ORGS, straightLineEtaS } from '../dispatchRules.ts'
-import { distanceM, parsePoint } from '../geocode.ts'
+import {
+  ackTimeoutS, CAPABILITY_LABEL, type CapabilityNeed, capabilityNeeds, DOUBLE_CRITICAL_AT, ESCALATION_MAX_AGE_S, ETA_HALF_MIN,
+  FREE_UNIT_MIN_AVAILABILITY, LOAD_WINDOW_S, MAX_ESCALATION_LEVEL, ORG_TYPE_PREFERENCE, ROUTE_MAX_ORGS, straightLineEtaS, unitScore,
+} from '../dispatchRules.ts'
+import { distanceM, type GeoPoint, parsePoint } from '../geocode.ts'
 import { background } from '../http.ts'
 import { type BilingualMessage, categoryLabel, type NotificationType, notifyReporters, notifyUsers, urgencyLabel } from '../notify.ts'
+import { type EtaSource, etasTo } from '../osrm.ts'
+import { careCardsForCluster } from '../qatraCore.ts'
 import { adminClient } from '../supabase.ts'
 import { trace } from '../trace.ts'
 import type { RoutedOrg } from '../types.ts'
+import { type AddedUnit, careApplies, type CareDeps, runCareCoordinator } from './careCoordinator.ts'
 
 export interface DispatchOptions {
   reason: 'dispatch_first' | 'verified' | 'food' | 'escalation' | 'manual'
@@ -44,10 +55,43 @@ export interface Candidate {
 interface Picked extends Candidate {
   rank: number
   eta_s: number | null
+  eta_source: EtaSource | null
   score: number
   reason_en: string
   reason_ur: string
+  breakdown: ScoreBreakdown
 }
+
+/** Every factor of one unit's score (written to agent_trace score_units). */
+export interface ScoreBreakdown {
+  suitability: number
+  availability: number
+  eta_factor: number
+  score: number
+  eta_s: number | null
+  eta_source: EtaSource | null
+  road_distance_m: number | null
+  has: string[]
+  missing: string[]
+  open_alerts: number
+  acked_load: number
+  critical_open: number
+}
+
+interface UnitLoad { open: number; acked: number; critical: number; critical_clusters: string[] }
+
+/** What scoring needs beyond the candidate rows: capability needs, unit load, road ETAs. */
+export interface ScoringContext {
+  needs: CapabilityNeed[]
+  load: Map<string, UnitLoad>
+  eta: Map<string, { eta_s: number; distance_m: number; source: EtaSource }>
+  osrm_ms: number | null
+}
+
+const EMPTY_SCORING: ScoringContext = { needs: [], load: new Map(), eta: new Map(), osrm_ms: null }
+const SCORING_BUDGET_MS = 4000
+const DISPATCH_FIRST_SCORING_MS = 1500
+const FAR_DEMO_M = 50_000
 
 interface ClusterRow {
   id: string
@@ -92,10 +136,6 @@ const TYPE_LABEL: Record<string, { en: string; ur: string }> = {
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
-}
-
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000
 }
 
 function km(m: number | null | undefined): { en: string; ur: string } {
@@ -193,45 +233,170 @@ function rankOf(pref: OrgType[], t: OrgType): number {
   return i >= 0 ? i : pref.length
 }
 
-/** Score = suitability x availability x ETA (Phase 1: availability is filtered in SQL, so 1). */
-function scoreOf(rank: number, etaS: number | null): number {
-  const suitability = [1, 0.8, 0.6][rank] ?? 0.5
-  const etaMin = etaS == null ? 30 : etaS / 60
-  return round3(suitability * 1 * (1 / (1 + etaMin / 15)))
+// ===================================================================================================== scoring (P2)
+
+/** Current facts of a cluster (clusters.attributes mirror of report_attributes): key -> display value. */
+function factsOfCluster(c: Pick<ClusterRow, 'attributes'>): Record<string, string> {
+  const out: Record<string, string> = {}
+  const a = c.attributes
+  if (!a || typeof a !== 'object') return out
+  for (const [k, v] of Object.entries(a)) {
+    if (typeof v === 'string') out[k] = v
+    else if (v && typeof v === 'object') out[k] = String((v as { value_en?: string; value?: string }).value_en ?? (v as { value?: string }).value ?? '')
+  }
+  return out
 }
 
-function reasonOf(c: Candidate, rank: number, etaS: number | null, category: Category): { en: string; ur: string } {
+async function withBudget<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([p, new Promise<null>((r) => { timer = setTimeout(() => r(null), ms) })])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/** Open load per org: alerts not yet acknowledged, acknowledged / in-progress jobs, open critical alerts. */
+async function unitLoad(orgIds: string[], excludeClusterId: string | null): Promise<Map<string, UnitLoad>> {
+  const out = new Map<string, UnitLoad>()
+  if (!orgIds.length) return out
+  try {
+    const since = new Date(Date.now() - LOAD_WINDOW_S * 1000).toISOString()
+    const { data, error } = await adminClient().from('assignments')
+      .select('org_id, cluster_id, status, acknowledged_at, clusters!inner(status, urgency)')
+      .in('org_id', orgIds).in('status', ['alerted', 'claimed', 'in_progress']).is('declined_at', null)
+      .gte('alerted_at', since).neq('clusters.status', 'resolved').limit(500)
+    if (error) return out
+    for (const r of (data ?? []) as unknown as { org_id: string; cluster_id: string; status: string; acknowledged_at: string | null; clusters: { urgency: string } | null }[]) {
+      if (excludeClusterId && r.cluster_id === excludeClusterId) continue
+      const l = out.get(r.org_id) ?? { open: 0, acked: 0, critical: 0, critical_clusters: [] }
+      if (r.acknowledged_at || r.status === 'claimed' || r.status === 'in_progress') l.acked += 1
+      else l.open += 1
+      if (r.clusters?.urgency === 'critical') {
+        l.critical += 1
+        if (l.critical_clusters.length < 5) l.critical_clusters.push(r.cluster_id)
+      }
+      out.set(r.org_id, l)
+    }
+  } catch { /* best effort: availability 1 */ }
+  return out
+}
+
+/** Road ETAs (OSRM table, cached) from each candidate's base to the incident. Far demo-broadcast units skipped. */
+async function roadEtas(cands: Candidate[], point: GeoPoint): Promise<Map<string, { eta_s: number; distance_m: number; source: EtaSource }>> {
+  const out = new Map<string, { eta_s: number; distance_m: number; source: EtaSource }>()
+  const near = cands.filter((c) => !(c.via_demo_broadcast && c.distance_m > FAR_DEMO_M))
+  if (!near.length) return out
+  try {
+    const { data } = await adminClient().from('organizations').select('id, center').in('id', [...new Set(near.map((c) => c.org_id))])
+    const centers = new Map<string, GeoPoint>()
+    for (const o of (data ?? []) as { id: string; center: unknown }[]) {
+      const p = parsePoint(o.center)
+      if (p) centers.set(o.id, p)
+    }
+    const ids = [...centers.keys()]
+    const etas = await etasTo(ids.map((id) => centers.get(id)!), point)
+    ids.forEach((id, i) => { if (etas[i]) out.set(id, { eta_s: etas[i].eta_s, distance_m: etas[i].distance_m, source: etas[i].source }) })
+  } catch { /* fallback: straight line in unitBreakdown */ }
+  return out
+}
+
+/** Capability needs + unit load + road ETAs, within SCORING_BUDGET_MS (else straight-line, availability 1). */
+export async function buildScoring(
+  cands: Candidate[],
+  point: GeoPoint,
+  c: { id?: string | null; category: Category; attributes?: ClusterRow['attributes']; title_en?: string | null; summary_en?: string | null },
+  budgetMs = SCORING_BUDGET_MS,
+): Promise<ScoringContext> {
+  const needs = capabilityNeeds(c.category, factsOfCluster({ attributes: c.attributes ?? null }), `${c.title_en ?? ''} ${c.summary_en ?? ''}`)
+  if (!cands.length) return { ...EMPTY_SCORING, needs }
+  const t0 = Date.now()
+  const ids = [...new Set(cands.map((x) => x.org_id))]
+  // each part degrades on its own: a slow OSRM answer -> straight-line ETAs (and it still fills the cache for next time)
+  const [load, eta] = await Promise.all([withBudget(unitLoad(ids, c.id ?? null), budgetMs), withBudget(roadEtas(cands, point), budgetMs)])
+  if (!eta) console.warn(`[dispatch] road ETA over ${budgetMs} ms budget: straight-line ETAs`)
+  return { needs, load: load ?? new Map(), eta: eta ?? new Map(), osrm_ms: Date.now() - t0 }
+}
+
+function unitBreakdown(c: Candidate, rank: number, ctx: ScoringContext): ScoreBreakdown {
+  const relevant = ctx.needs.filter((n) => n.for_types.includes(c.org_type))
+  const has = relevant.filter((n) => c.capabilities.includes(n.capability)).map((n) => n.capability)
+  const missing = relevant.filter((n) => !c.capabilities.includes(n.capability)).map((n) => n.capability)
+  const l = ctx.load.get(c.org_id) ?? { open: 0, acked: 0, critical: 0, critical_clusters: [] }
+  const far = c.via_demo_broadcast && c.distance_m > FAR_DEMO_M
+  const road = far ? undefined : ctx.eta.get(c.org_id)
+  const eta_s = far ? null : road?.eta_s ?? straightLineEtaS(c.distance_m)
+  const eta_source: EtaSource | null = far ? null : road?.source ?? 'straight_line'
+  const s = unitScore({ rank, missing: missing.length, openAlerts: l.open, ackedLoad: l.acked, etaS: eta_s })
+  return {
+    ...s, eta_s, eta_source, road_distance_m: road?.distance_m ?? null, has, missing,
+    open_alerts: l.open, acked_load: l.acked, critical_open: l.critical,
+  }
+}
+
+function capList(caps: string[], lang: 'en' | 'ur'): string {
+  return caps.map((x) => CAPABILITY_LABEL[x]?.[lang] ?? x).join(lang === 'ur' ? '، ' : ', ')
+}
+
+function reasonOf(c: Candidate, rank: number, b: ScoreBreakdown, category: Category, needs: CapabilityNeed[]): { en: string; ur: string } {
   const t = TYPE_LABEL[c.org_type] ?? { en: c.org_type, ur: c.org_type }
   const d = km(c.distance_m)
-  const min = etaS != null ? Math.max(1, Math.round(etaS / 60)) : null
+  const min = b.eta_s != null ? Math.max(1, Math.round(b.eta_s / 60)) : null
+  const road = b.eta_source === 'osrm'
   const cat = categoryLabel(category)
   if (c.via_demo_broadcast) {
     return {
-      en: `Demo responder: receives every judge-session ${cat.en.toLowerCase()} alert (${d.en} away).`,
+      en: `Demo responder: receives every judge-session ${cat.en.toLowerCase()} alert (${d.en} away${min ? `, ~${min} min by road` : ''}).`,
       ur: `ڈیمو ریسپانڈر: ہر ڈیمو ${cat.ur} الرٹ اسے بھی جاتا ہے (${d.ur} دور)۔`,
     }
   }
   const best = rank === 0 ? ` First choice for ${cat.en.toLowerCase()}.` : ''
   const bestUr = rank === 0 ? ` ${cat.ur} کے لیے پہلی ترجیح۔` : ''
+  const why = (cap: string) => needs.find((n) => n.capability === cap)
+  const hasEn = b.has.length ? ` Has ${capList(b.has, 'en')} (${b.has.map((x) => why(x)?.why_en).filter(Boolean).join(', ')}).` : ''
+  const hasUr = b.has.length ? ` ${capList(b.has, 'ur')} موجود ہے۔` : ''
+  const missEn = b.missing.length ? ` No ${capList(b.missing, 'en')}.` : ''
+  const missUr = b.missing.length ? ` ${capList(b.missing, 'ur')} نہیں ہے۔` : ''
+  const busy = b.open_alerts + b.acked_load
+  const busyEn = busy ? ` Already handling ${busy} alert${busy === 1 ? '' : 's'}.` : ''
+  const busyUr = busy ? ` پہلے سے ${busy} الرٹ سنبھال رہا ہے۔` : ''
   return {
-    en: `Nearest ${t.en} covering this point: ${d.en}${min ? `, about ${min} min by road (estimate)` : ''}.${best}`,
-    ur: `اس جگہ کو کور کرنے والا قریب ترین ${t.ur}: ${d.ur}${min ? `، سڑک سے تقریباً ${min} منٹ (اندازہ)` : ''}۔${bestUr}`,
+    en: `${t.en[0].toUpperCase()}${t.en.slice(1)} covering this point: ${d.en}${min ? `, about ${min} min by road${road ? '' : ' (estimate)'}` : ''}.${hasEn}${missEn}${busyEn}${best}`,
+    ur: `اس جگہ کو کور کرنے والا ${t.ur}: ${d.ur}${min ? `، سڑک سے تقریباً ${min} منٹ${road ? '' : ' (اندازہ)'}` : ''}۔${hasUr}${missUr}${busyUr}${bestUr}`,
   }
 }
 
-/** Pick units: one per org type first (in preference order), then nearest, up to ROUTE_MAX_ORGS; + demo broadcast. */
-export function pickUnits(cands: Candidate[], category: Category, o: { isPrivate?: boolean; exclude?: Set<string> } = {}): Picked[] {
+/** One line per unit for the "Why this?" drawer: the score and each factor. */
+function scoreLine(b: ScoreBreakdown): { en: string; ur: string } {
+  const min = b.eta_s != null ? Math.max(1, Math.round(b.eta_s / 60)) : null
+  const etaEn = min ? `${min} min${b.eta_source === 'osrm' ? ' by road' : ' est.'}` : 'far'
+  return {
+    en: `Score ${b.score.toFixed(2)} = suitability ${b.suitability.toFixed(2)} × availability ${b.availability.toFixed(2)} × ETA ${b.eta_factor.toFixed(2)} (${etaEn}).`,
+    ur: `اسکور ${b.score.toFixed(2)} = موزونیت ${b.suitability.toFixed(2)} × دستیابی ${b.availability.toFixed(2)} × وقت ${b.eta_factor.toFixed(2)}${min ? ` (${min} منٹ)` : ''}۔`,
+  }
+}
+
+/**
+ * Pick units: one per org type first (in preference order; within a type the best score wins), then the best
+ * remaining scores, up to ROUTE_MAX_ORGS; + judge-session demo broadcast. Without a ScoringContext the score uses
+ * straight-line ETA and availability 1 (Phase 1 behaviour).
+ */
+export function pickUnits(
+  cands: Candidate[],
+  category: Category,
+  o: { isPrivate?: boolean; exclude?: Set<string>; scoring?: ScoringContext } = {},
+): Picked[] {
   const pref = preferenceFor(category, Boolean(o.isPrivate))
   const exclude = o.exclude ?? new Set<string>()
+  const ctx = o.scoring ?? EMPTY_SCORING
   const withMeta = (c: Candidate): Picked => {
     const rank = rankOf(pref, c.org_type)
-    const far = c.via_demo_broadcast && c.distance_m > 50_000
-    const eta = far ? null : straightLineEtaS(c.distance_m)
-    const r = reasonOf(c, rank, eta, category)
-    return { ...c, rank, eta_s: eta, score: scoreOf(rank, eta), reason_en: r.en, reason_ur: r.ur }
+    const b = unitBreakdown(c, rank, ctx)
+    const r = reasonOf(c, rank, b, category, ctx.needs)
+    return { ...c, rank, eta_s: b.eta_s, eta_source: b.eta_source, score: b.score, reason_en: r.en, reason_ur: r.ur, breakdown: b }
   }
   const pool = cands.filter((c) => !exclude.has(c.org_id) && (!o.isPrivate || c.org_type === 'police' || !cands.some((x) => x.org_type === 'police')))
-  const geo = pool.filter((c) => !c.via_demo_broadcast).map(withMeta).sort((a, b) => a.rank - b.rank || a.distance_m - b.distance_m)
+  const geo = pool.filter((c) => !c.via_demo_broadcast).map(withMeta).sort((a, b) => a.rank - b.rank || b.score - a.score || a.distance_m - b.distance_m)
   const chosen: Picked[] = []
   const types = new Set<string>()
   for (const c of geo) {
@@ -240,13 +405,13 @@ export function pickUnits(cands: Candidate[], category: Category, o: { isPrivate
     chosen.push(c)
     types.add(c.org_type)
   }
-  for (const c of [...geo].sort((a, b) => a.distance_m - b.distance_m)) {
+  for (const c of [...geo].sort((a, b) => b.score - a.score || a.distance_m - b.distance_m)) {
     if (chosen.length >= ROUTE_MAX_ORGS) break
     if (!chosen.some((x) => x.org_id === c.org_id)) chosen.push(c)
   }
   const owners = new Set(chosen.map((c) => c.owner_id))
   const demo = pool.filter((c) => c.via_demo_broadcast && (!pref.length || pref.includes(c.org_type)))
-    .map(withMeta).sort((a, b) => a.rank - b.rank || a.distance_m - b.distance_m)
+    .map(withMeta).sort((a, b) => a.rank - b.rank || b.score - a.score || a.distance_m - b.distance_m)
   for (const c of demo) {
     if (owners.has(c.owner_id)) continue
     if (chosen.filter((x) => x.via_demo_broadcast).length >= MAX_DEMO_BROADCAST) break
@@ -269,11 +434,11 @@ function attrLine(c: ClusterRow): { en: string; ur: string } {
   return { en: en.join(' · '), ur: '' }
 }
 
-function alertMessage(c: ClusterRow, p: Picked, o: { unconfirmed: boolean; escalatedFrom?: string | null }): BilingualMessage {
+function alertMessage(c: ClusterRow, p: Picked, o: { unconfirmed: boolean; escalatedFrom?: string | null; prefix?: { en: string; ur: string } }): BilingualMessage {
   const cat = categoryLabel(c.category)
   const urg = urgencyLabel(c.urgency)
   const d = km(p.distance_m)
-  const pre = o.escalatedFrom
+  const pre = o.prefix ? o.prefix : o.escalatedFrom
     ? { en: `ESCALATED (no answer from ${o.escalatedFrom}) · `, ur: `آگے بھیجا گیا (${o.escalatedFrom} نے جواب نہیں دیا) · ` }
     : o.unconfirmed ? { en: 'UNCONFIRMED — routed early · ', ur: 'غیر تصدیق شدہ — جلد بھیجا گیا · ' } : { en: '', ur: '' }
   const titleEn = c.title_en ?? cat.en
@@ -312,7 +477,7 @@ async function insertAssignments(
   })
   const full = picked.map((p) => ({
     ...base(p),
-    eta_s: p.eta_s, eta_source: p.eta_s != null ? 'straight_line' : null, score: p.score,
+    eta_s: p.eta_s, eta_source: p.eta_s != null ? p.eta_source ?? 'straight_line' : null, score: p.score,
     reason_en: p.reason_en, reason_ur: p.reason_ur, via_demo_broadcast: p.via_demo_broadcast, ...extra(p),
   }))
   let res = await admin.from('assignments').upsert(full, { onConflict: 'cluster_id,org_id', ignoreDuplicates: true })
@@ -334,7 +499,7 @@ async function alertOwners(
   c: ClusterRow,
   inserted: InsertedAssignment[],
   picked: Picked[],
-  o: { unconfirmed: boolean; escalatedFrom?: string | null; type?: NotificationType },
+  o: { unconfirmed: boolean; escalatedFrom?: string | null; type?: NotificationType; prefix?: { en: string; ur: string } },
 ): Promise<Map<string, number>> {
   const byOrg = new Map(picked.map((p) => [p.org_id, p]))
   const pushed = new Map<string, number>()
@@ -393,6 +558,209 @@ export async function routedFor(clusterId: string, pushed: Map<string, number> =
   }
 }
 
+// ===================================================================================================== conflicts (P2)
+
+const CARE_BUDGET_MS = 3500
+
+interface FlagInput {
+  kind: 'unit_double_critical' | 'no_free_unit' | 'medicine_shortage' | 'delayed_response' | 'coverage_gap' | 'other'
+  severity: 'info' | 'warn' | 'critical'
+  cluster_id?: string | null
+  org_id?: string | null
+  title_en: string
+  title_ur: string
+  detail?: Record<string, unknown>
+  lat?: number | null
+  lng?: number | null
+  is_demo?: boolean
+}
+
+/** Insert or refresh a Command Centre flag (public.command_flags via raise_command_flag). Never throws. */
+export async function raiseFlag(f: FlagInput): Promise<string | null> {
+  const admin = adminClient()
+  try {
+    const { data, error } = await admin.rpc('raise_command_flag', {
+      p_kind: f.kind, p_severity: f.severity, p_cluster: f.cluster_id ?? null, p_org: f.org_id ?? null,
+      p_title_en: f.title_en.slice(0, 300), p_title_ur: f.title_ur.slice(0, 300), p_detail: f.detail ?? {},
+      p_lat: f.lat ?? null, p_lng: f.lng ?? null, p_is_demo: Boolean(f.is_demo), p_dedup_minutes: 120, p_medicine_request: null,
+    })
+    if (!error) return typeof data === 'string' ? data : null
+    if (!isMissingFn(error)) {
+      console.warn('[dispatch] raise_command_flag failed', error.message)
+      return null
+    }
+    const { data: row, error: insErr } = await admin.from('command_flags').insert({
+      kind: f.kind, severity: f.severity, cluster_id: f.cluster_id ?? null, org_id: f.org_id ?? null,
+      title_en: f.title_en.slice(0, 300), title_ur: f.title_ur.slice(0, 300), detail: f.detail ?? {}, is_demo: Boolean(f.is_demo),
+    }).select('id').maybeSingle()
+    if (insErr) return null
+    return (row as { id: string } | null)?.id ?? null
+  } catch (e) {
+    console.warn('[dispatch] raiseFlag threw', errMsg(e))
+    return null
+  }
+}
+
+/**
+ * Conflicts (code): a chosen unit already holding an open critical alert gets another critical one
+ * ('unit_double_critical'), or no unit in the area is free ('no_free_unit'). Each writes agent_trace
+ * (dispatch / conflict) and a command_flags row the Command Centre lists. High / critical, non-food only.
+ */
+async function flagConflicts(
+  c: ClusterRow,
+  point: GeoPoint,
+  cands: Candidate[],
+  picked: Picked[],
+  inserted: InsertedAssignment[],
+  scoring: ScoringContext,
+  reportId: string | null,
+): Promise<void> {
+  try {
+    if (!HIGH.has(c.urgency) || c.category === 'food') return
+    const newIds = new Set(inserted.map((a) => a.org_id))
+    const isDemo = Boolean(c.is_demo)
+    const title = c.title_en ?? categoryLabel(c.category).en
+    const titleUr = c.title_ur ?? categoryLabel(c.category).ur
+    if (c.urgency === 'critical') {
+      for (const p of picked) {
+        if (!newIds.has(p.org_id) || p.breakdown.critical_open < DOUBLE_CRITICAL_AT) continue
+        const n = p.breakdown.critical_open + 1
+        const others = scoring.load.get(p.org_id)?.critical_clusters ?? []
+        trace({
+          agent: 'dispatch', step: 'conflict', cluster_id: c.id, report_id: reportId,
+          input_summary: `${p.org_name}: ${p.breakdown.critical_open} open critical alert(s) before this one`,
+          output_summary: `${p.org_name} now holds ${n} critical alerts`,
+          reason: 'One unit cannot be at two critical incidents at once: the Command Centre should reassign or send a second unit.',
+          data: { kind: 'unit_double_critical', org_id: p.org_id, other_cluster_ids: others, availability: p.breakdown.availability },
+        })
+        await raiseFlag({
+          kind: 'unit_double_critical', severity: 'critical', cluster_id: c.id, org_id: p.org_id,
+          title_en: `${p.org_name} holds ${n} critical alerts (${title})`,
+          title_ur: `${p.org_name} کے پاس ${n} سنگین الرٹ ہیں (${titleUr})`,
+          detail: { org_name: p.org_name, critical_alerts: n, other_cluster_ids: others, category: c.category },
+          lat: point.lat, lng: point.lng, is_demo: isDemo,
+        })
+      }
+    }
+    const pref = preferenceFor(c.category, false)
+    const geo = cands.filter((x) => !x.via_demo_broadcast && (!pref.length || pref.includes(x.org_type)))
+    const free = geo.filter((x) => {
+      const b = unitBreakdown(x, rankOf(pref, x.org_type), scoring)
+      return b.critical_open < DOUBLE_CRITICAL_AT && b.availability >= FREE_UNIT_MIN_AVAILABILITY
+    })
+    if (!free.length) {
+      const busy = geo.map((x) => ({ org_id: x.org_id, name: x.org_name, org_type: x.org_type, ...(scoring.load.get(x.org_id) ?? {}) }))
+      trace({
+        agent: 'dispatch', step: 'conflict', cluster_id: c.id, report_id: reportId, status: 'skipped',
+        input_summary: `${c.category} / ${c.urgency}; ${geo.length} unit(s) cover this point`,
+        output_summary: geo.length ? `no free unit: all ${geo.length} nearby unit(s) are busy` : 'no unit covers this area',
+        reason: 'The Command Centre should send a unit from another area or reassign one.',
+        data: { kind: 'no_free_unit', busy: busy.slice(0, 8) },
+      })
+      await raiseFlag({
+        kind: 'no_free_unit', severity: c.urgency === 'critical' ? 'critical' : 'warn', cluster_id: c.id,
+        title_en: geo.length ? `No free unit near: ${title}` : `No unit covers: ${title}`,
+        title_ur: geo.length ? `قریب کوئی فارغ یونٹ نہیں: ${titleUr}` : `کوئی یونٹ اس علاقے کو کور نہیں کرتا: ${titleUr}`,
+        detail: { category: c.category, urgency: c.urgency, units_in_area: geo.length, busy: busy.slice(0, 8) },
+        lat: point.lat, lng: point.lng, is_demo: isDemo,
+      })
+    }
+  } catch (e) {
+    console.warn('[dispatch] flagConflicts failed', errMsg(e))
+  }
+}
+
+// ===================================================================================================== care coordinator hooks
+
+/**
+ * Alert extra units for a cluster on behalf of the Care Coordinator (scored, road ETA, reason, alarm, reporters told).
+ * Units already alerted are skipped. Never throws.
+ */
+export async function addUnits(
+  clusterId: string,
+  units: Candidate[],
+  o: { reasonEn: string; reasonUr: string; note: string; category: Category },
+): Promise<AddedUnit[]> {
+  try {
+    const c = await loadCluster(clusterId)
+    if (!c || c.status === 'resolved' || c.is_private || !units.length) return []
+    const { data: existingRows } = await adminClient().from('assignments').select('org_id').eq('cluster_id', clusterId)
+    const existing = new Set(((existingRows ?? []) as { org_id: string }[]).map((r) => r.org_id))
+    const fresh = units.filter((u) => !existing.has(u.org_id))
+    if (!fresh.length) return []
+    const point = parsePoint(c.centroid)
+    const scoring = point ? await buildScoring(fresh, point, c) : EMPTY_SCORING
+    const pref = preferenceFor(o.category, false)
+    const picked: Picked[] = fresh.map((u) => {
+      const rank = rankOf(pref, u.org_type)
+      const b = unitBreakdown(u, rank, scoring)
+      const min = b.eta_s != null ? Math.max(1, Math.round(b.eta_s / 60)) : null
+      const hasMin = /min by road|منٹ/.test(o.reasonEn + o.reasonUr)
+      return {
+        ...u, rank, eta_s: b.eta_s, eta_source: b.eta_source, score: b.score, breakdown: b,
+        reason_en: `${o.reasonEn}${min && !hasMin ? ` About ${min} min by road${b.eta_source === 'osrm' ? '' : ' (estimate)'}.` : ''}`,
+        reason_ur: `${o.reasonUr}${min && !hasMin ? ` سڑک سے تقریباً ${min} منٹ۔` : ''}`,
+      }
+    })
+    const inserted = await insertAssignments(clusterId, c.primary_report_id, picked, () => ({ note: o.note }))
+    if (!inserted.length) return []
+    await alertOwners(c, inserted, picked, { unconfirmed: false, prefix: { en: 'CARE COORDINATOR · ', ur: 'نگہداشت رابطہ کار · ' } })
+    const cards = await actionCardsFor(clusterId)
+    tellReporters(clusterId, cards, new Set(inserted.map((a) => a.id)), 'alerted')
+    const byOrg = new Map(picked.map((p) => [p.org_id, p]))
+    return inserted.map((a) => {
+      const p = byOrg.get(a.org_id)
+      return {
+        assignment_id: a.id, org_id: a.org_id, org_name: p?.org_name ?? '', org_type: p?.org_type ?? '',
+        eta_s: p?.eta_s ?? null, eta_source: p?.eta_source ?? null,
+      }
+    })
+  } catch (e) {
+    console.warn('[dispatch] addUnits failed', errMsg(e))
+    return []
+  }
+}
+
+/** The dispatch functions the Care Coordinator may use. */
+export function careDeps(): CareDeps {
+  return { findCandidates, addUnits }
+}
+
+/** Run the Care Coordinator for one cluster now (e.g. after new facts arrive). Never throws. */
+export async function runCareFor(clusterId: string): Promise<void> {
+  await runCareCoordinator(clusterId, careDeps())
+}
+
+let lastCareSweepAt = 0
+
+/**
+ * Safety net (called from escalateOverdue, i.e. every dashboard tick, at most every 30 s per instance): recently
+ * updated, routed accident / flood / water clusters whose facts now call for a care workflow (a fact like "heavy
+ * bleeding" can arrive after dispatch-first). Idempotent. Never throws.
+ */
+export async function careSweep(): Promise<number> {
+  if (Date.now() - lastCareSweepAt < 30_000) return 0
+  lastCareSweepAt = Date.now()
+  try {
+    const since = new Date(Date.now() - 2 * 3600_000).toISOString()
+    const { data, error } = await adminClient().from('clusters').select('*')
+      .in('category', ['accident', 'flood', 'water']).neq('status', 'resolved').not('routed_at', 'is', null)
+      .gte('updated_at', since).order('updated_at', { ascending: false }).limit(15)
+    if (error) return 0
+    let n = 0
+    for (const c of (data ?? []) as ClusterRow[]) {
+      if (n >= 5) break
+      if (!careApplies(c)) continue
+      n += 1
+      await runCareCoordinator(c.id, careDeps())
+    }
+    return n
+  } catch (e) {
+    console.warn('[dispatch] careSweep failed', errMsg(e))
+    return 0
+  }
+}
+
 // ===================================================================================================== dispatchCluster
 
 /** Alert the right units for a cluster and return what was done. Never throws. */
@@ -441,7 +809,9 @@ export async function dispatchCluster(
       }
     }
 
-    const picked = pickUnits(cands, c.category, { exclude: existing })
+    // dispatch-first (critical) never waits long: 1.5 s for road ETAs, then straight line
+    const scoring = await buildScoring(cands, { lat, lng }, c, o.reason === 'dispatch_first' ? DISPATCH_FIRST_SCORING_MS : SCORING_BUDGET_MS)
+    const picked = pickUnits(cands, c.category, { exclude: existing, scoring })
     const unconfirmed = o.reason === 'dispatch_first' || (Boolean(c.dispatched_first) && c.status === 'unconfirmed')
     const note = unconfirmed ? 'UNCONFIRMED — routed early' : null
     const inserted = await insertAssignments(clusterId, reportId, picked, () => (note ? { note } : {}))
@@ -459,36 +829,57 @@ export async function dispatchCluster(
       }
     }
 
-    const routed = await routedFor(clusterId, pushed)
-    const actions = await actionCardsFor(clusterId)
-    const insertedIds = new Set(inserted.map((a) => a.id))
-    tellReporters(clusterId, actions, insertedIds, 'alerted')
-
-    // ---- traces (public: the citizen's compact "Why this?")
+    // ---- traces (score_units: every factor for the dashboards' "Why this?"; pick_units: public, chosen units)
     const chosenIds = new Set(picked.map((p) => p.org_id))
     const pref = preferenceFor(c.category, false)
-    const candidates = cands.slice(0, 12).map((x) => {
+    const scored = cands.slice(0, 12).map((x) => {
       const rank = rankOf(pref, x.org_type)
-      const eta = x.via_demo_broadcast && x.distance_m > 50_000 ? null : straightLineEtaS(x.distance_m)
-      const why = picked.find((p) => p.org_id === x.org_id) ?? null
-      const r = why ? { en: why.reason_en, ur: why.reason_ur } : existing.has(x.org_id)
-        ? { en: 'Already alerted for this incident.', ur: 'اس واقعے کے لیے پہلے ہی اطلاع دی جا چکی ہے۔' }
-        : { en: `Not chosen: ${chosenIds.size >= ROUTE_MAX_ORGS ? 'enough closer or better-suited units' : 'lower priority type'}.`, ur: 'منتخب نہیں ہوا: قریب یا زیادہ موزوں یونٹ موجود ہیں۔' }
+      const b = picked.find((p) => p.org_id === x.org_id)?.breakdown ?? unitBreakdown(x, rank, scoring)
+      const r = picked.find((p) => p.org_id === x.org_id) ?? null
+      const line = scoreLine(b)
+      const notEn = existing.has(x.org_id) ? 'Already alerted for this incident.'
+        : `Not chosen: ${chosenIds.size >= ROUTE_MAX_ORGS ? 'better-scoring units were enough' : 'lower priority type'}.`
+      const notUr = existing.has(x.org_id) ? 'اس واقعے کے لیے پہلے ہی اطلاع دی جا چکی ہے۔' : 'منتخب نہیں ہوا: زیادہ اسکور والے یونٹ کافی تھے۔'
       return {
-        org_id: x.org_id, name: x.org_name, org_type: x.org_type, distance_m: Math.round(x.distance_m), eta_s: eta,
-        score: scoreOf(rank, eta), chosen: chosenIds.has(x.org_id), via_demo_broadcast: x.via_demo_broadcast,
-        why_en: r.en, why_ur: r.ur,
+        org_id: x.org_id, name: x.org_name, org_type: x.org_type, distance_m: Math.round(x.distance_m), eta_s: b.eta_s,
+        eta_source: b.eta_source, score: b.score, suitability: b.suitability, availability: b.availability, eta_factor: b.eta_factor,
+        capabilities: x.capabilities, has: b.has, missing: b.missing, open_alerts: b.open_alerts, acked_load: b.acked_load,
+        critical_open: b.critical_open, chosen: chosenIds.has(x.org_id), via_demo_broadcast: x.via_demo_broadcast,
+        why_en: `${line.en} ${r ? r.reason_en : notEn}`, why_ur: `${line.ur} ${r ? r.reason_ur : notUr}`,
       }
     })
     const ms = Date.now() - t0
+    if (cands.length) {
+      const osrmN = scored.filter((s) => s.eta_source === 'osrm').length
+      trace({
+        agent: 'dispatch', step: 'score_units', cluster_id: clusterId, report_id: reportId,
+        input_summary: `${cands.length} candidate(s); needs: ${scoring.needs.map((n) => `${n.capability} (${n.why_en})`).join(', ') || 'none'}`,
+        output_summary: [...scored].filter((s) => s.chosen).sort((a, b) => b.score - a.score)
+          .map((s) => `${s.name} ${s.score.toFixed(2)}`).join(', ') || 'no unit chosen',
+        reason: `score = suitability (type rank × capability needs) × availability (open alerts, acknowledged load) × ETA ` +
+          `(1 / (1 + min/${ETA_HALF_MIN})). ETA: ${osrmN ? `road (OSRM) for ${osrmN} unit(s)` : 'straight line × 1.4 at 30 km/h'}.`,
+        latency_ms: scoring.osrm_ms, data: {
+          formula: 'suitability x availability x eta_factor',
+          needs: scoring.needs.map((n) => ({ capability: n.capability, for_types: n.for_types, signal: n.signal, why_en: n.why_en, why_ur: n.why_ur })),
+          candidates: scored,
+        },
+      })
+    }
     if (picked.length) {
       trace({
         agent: 'dispatch', step: 'pick_units', cluster_id: clusterId, report_id: reportId,
         input_summary: `${c.category} / ${c.urgency} at ${lat.toFixed(4)},${lng.toFixed(4)}; ${cands.length} candidate(s)`,
         output_summary: picked.map((p) => `${p.org_name}${p.eta_s ? ` (~${Math.max(1, Math.round(p.eta_s / 60))} min)` : ''}`).join(', '),
-        reason: `Order: ${pref.join(' > ') || 'any type'}, then distance; one unit per type first, max ${ROUTE_MAX_ORGS}` +
-          `${picked.some((p) => p.via_demo_broadcast) ? ' + demo broadcast' : ''}. ETA = straight line x 1.4 at 30 km/h.`,
-        latency_ms: ms, public: true, data: { candidates, reason: o.reason },
+        reason: `Order: ${pref.join(' > ') || 'any type'}; one unit per type first, best score within a type, max ${ROUTE_MAX_ORGS}` +
+          `${picked.some((p) => p.via_demo_broadcast) ? ' + demo broadcast' : ''}. Score = suitability × availability × road ETA.`,
+        latency_ms: ms, public: true, data: {
+          candidates: picked.map((p) => ({
+            org_id: p.org_id, name: p.org_name, org_type: p.org_type, distance_m: Math.round(p.distance_m), eta_s: p.eta_s,
+            eta_source: p.eta_source, score: p.score, chosen: true, via_demo_broadcast: p.via_demo_broadcast,
+            why_en: p.reason_en, why_ur: p.reason_ur,
+          })),
+          reason: o.reason,
+        },
       })
       if (inserted.length) {
         trace({
@@ -514,9 +905,26 @@ export async function dispatchCluster(
         latency_ms: ms,
       })
     }
+
+    // ---- conflict flags for the Command Centre (never block dispatch)
+    background(flagConflicts(c, { lat, lng }, cands, picked, inserted, scoring, reportId))
+
+    // ---- Care Coordinator: cross-module units after routing (bounded wait; the rest finishes in the background)
+    if (careApplies(c)) {
+      const care = runCareCoordinator(clusterId, careDeps(), { demo, lat, lng })
+      const done = await withBudget(care, CARE_BUDGET_MS)
+      if (!done) background(care.then(() => undefined))
+    }
+
+    const routed = await routedFor(clusterId, pushed)
+    const actions = await actionCardsFor(clusterId)
+    const insertedIds = new Set(inserted.map((a) => a.id))
+    tellReporters(clusterId, actions, insertedIds, 'alerted')
+
     console.log(JSON.stringify({
       fn: 'dispatch', cluster_id: clusterId, reason: o.reason, demo, candidates: cands.length, picked: picked.length,
-      inserted: inserted.length, demo_units: createdDemo, ms,
+      inserted: inserted.length, demo_units: createdDemo, osrm: [...scoring.eta.values()].filter((e) => e.source === 'osrm').length,
+      needs: scoring.needs.map((n) => n.capability), ms: Date.now() - t0,
     }))
     return { routed, actions, noResponder: routed.length === 0 }
   } catch (e) {
@@ -616,7 +1024,16 @@ export async function actionCardsFor(clusterId: string | null | undefined): Prom
     }
     const cl = await loadCluster(clusterId)
     const unconfirmed = Boolean(cl?.dispatched_first) && cl?.status === 'unconfirmed'
-    return ((asg.data ?? []) as AssignmentRow[]).map((a) => cardFor(a, unconfirmed))
+    const cards = ((asg.data ?? []) as AssignmentRow[]).map((a) => cardFor(a, unconfirmed))
+    // Care Coordinator O- standby (W8 request linked to this accident): "standby suggested" / "4 O- donors on standby"
+    if (cl?.category === 'accident') {
+      const assigned = new Set(cards.map((k) => k.org_id))
+      for (const k of await careCardsForCluster(clusterId)) {
+        if (k.kind === 'hospital_informed' && k.org_id && assigned.has(k.org_id) && k.status !== 'pending') continue
+        cards.push(k)
+      }
+    }
+    return cards
   } catch (e) {
     console.warn('[dispatch] actionCardsFor failed', errMsg(e))
     return []
@@ -743,7 +1160,8 @@ export async function escalateAssignment(row: OverdueRow, why: 'timeout' | 'decl
     // a replacement of the same type first, then the playbook order
     const sameType = cands.filter((x) => x.org_type === fromOrg.org_type)
     const pool = sameType.length ? sameType : cands
-    const next = pickUnits(pool, category, { isPrivate: Boolean(c.is_private) })[0]
+    const scoring = await buildScoring(pool, point, { id: c.id, category, attributes: c.attributes, title_en: c.title_en, summary_en: c.summary_en })
+    const next = pickUnits(pool, category, { isPrivate: Boolean(c.is_private), scoring })[0]
     if (!next) return await noUnit('No other unit covers this point.')
     next.reason_en = `Escalated: ${whyEn}. ${next.reason_en}`
     next.reason_ur = `آگے بھیجا گیا: ${whyUr}۔ ${next.reason_ur}`
@@ -805,6 +1223,7 @@ export async function escalateOverdue(now?: Date): Promise<EscalationResult[]> {
   const nowDate = now ?? new Date()
   const nowIso = nowDate.toISOString()
   const nowMs = nowDate.getTime()
+  background(careSweep().then(() => undefined))
   const rows = await overdueRows(nowIso)
   if (!rows.length) return []
   const admin = adminClient()

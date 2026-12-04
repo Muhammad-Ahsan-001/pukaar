@@ -9,7 +9,7 @@ import '../components/admin/admin.css'
 import { AdminContext, SECTIONS, type AdminCtx, type LiveState, type Section } from '../components/admin/context'
 import { Skeleton } from '../components/admin/parts'
 import { AdminShell } from '../components/admin/Shell'
-import { adminApi, type AdminOverview } from '../lib/adminApi'
+import { adminApi, adminP3, type AdminOverview, type AdminP3Status } from '../lib/adminApi'
 import { useI18n } from '../lib/i18n'
 import { supabase } from '../lib/supabase'
 
@@ -22,6 +22,9 @@ const PANELS: Record<Section, ComponentType> = {
   assignments: lazy(() => import('../components/admin/AssignmentsPanel')),
   sos: lazy(() => import('../components/admin/SosPanel')),
   notifications: lazy(() => import('../components/admin/NotificationsPanel')),
+  moderation: lazy(() => import('../components/admin/ModerationPanel')),
+  analytics: lazy(() => import('../components/admin/AnalyticsPanel')),
+  config: lazy(() => import('../components/admin/ConfigPanel')),
 }
 
 function PanelFallback() {
@@ -50,6 +53,7 @@ export default function Admin() {
   const [overview, setOverview] = useState<AdminOverview | null>(null)
   const [overviewError, setOverviewError] = useState<unknown>(null)
   const [toastMsg, setToastMsg] = useState<{ id: number; msg: string; tone: 'ok' | 'error' } | null>(null)
+  const [p3, setP3] = useState<AdminP3Status | null>(null)
 
   const go = useCallback((s: Section, opts?: { search?: string }) => {
     if (opts?.search !== undefined) setSearch(opts.search)
@@ -71,6 +75,8 @@ export default function Admin() {
       (o) => { if (alive) { setOverview(o); setOverviewError(null) } },
       (e: unknown) => { if (alive) setOverviewError(e) },
     )
+    // Phase 3 badges + demo-safe flag (missing RPC before the P3 migration -> stays null, panels still work)
+    adminP3.status().then((s) => { if (alive) setP3(s) }, () => { /* migration not applied yet */ })
     return () => { alive = false }
   }, [version])
 
@@ -132,8 +138,8 @@ export default function Admin() {
   }, [section, t])
 
   const ctx = useMemo<AdminCtx>(() => ({
-    section, go, live, version, refresh, search, setSearch, overview, overviewError, toast, changed,
-  }), [section, go, live, version, refresh, search, overview, overviewError, toast, changed])
+    section, go, live, version, refresh, search, setSearch, overview, overviewError, toast, changed, p3, setP3,
+  }), [section, go, live, version, refresh, search, overview, overviewError, toast, changed, p3])
 
   const Panel = PANELS[section]
 

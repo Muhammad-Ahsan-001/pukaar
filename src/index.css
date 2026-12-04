@@ -37,6 +37,17 @@
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / .04), 0 4px 16px rgb(0 0 0 / .06);
   --shadow-lift: 0 1px 2px rgb(0 0 0 / .05), 0 18px 40px -18px rgb(116 53 28 / .28);
+  /* Phase-2 polish (P2-polish): a deeper hover shadow, a soft focus halo, motion curves and 200 ms entrances.
+     Utilities: shadow-pop, shadow-halo, ease-soft, ease-spring, animate-fade-in / fade-up / pop-in / slide-in / shimmer */
+  --shadow-pop: 0 2px 4px rgb(0 0 0 / .04), 0 26px 50px -22px rgb(116 53 28 / .34);
+  --shadow-halo: 0 0 0 4px rgb(224 113 60 / .22);
+  --ease-soft: cubic-bezier(.22, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --animate-fade-in: pk-fade-in .2s var(--ease-soft) both;
+  --animate-fade-up: pk-fade-up .2s var(--ease-soft) both;
+  --animate-pop-in: pk-pop-in .2s var(--ease-spring) both;
+  --animate-slide-in: pk-slide-in .2s var(--ease-soft) both;
+  --animate-shimmer: pk-shimmer 1.4s linear infinite;
 }
 
 /* ---------------------------------------------------------------- self-hosted fonts (no Google Fonts)
@@ -97,6 +108,15 @@ button { touch-action: manipulation; }
   ::selection { background: var(--color-brand-200); color: var(--color-ink); }
   /* visible keyboard focus everywhere (warm ring); mouse / touch users never see it on buttons */
   :focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
+  /* emergency (red) controls keep a red ring so focus never looks like a different, calmer button */
+  .bg-danger:focus-visible { outline-color: var(--color-danger); }
+  /* text fields: a soft warm halo on keyboard focus, on top of the ring */
+  :is(input, textarea, select):focus-visible { box-shadow: var(--shadow-halo); }
+  /* anchor jumps land below sticky headers */
+  html { scroll-padding-top: 5rem; }
+  /* nicer line breaks for headings and short copy (ignored where unsupported) */
+  h1, h2, h3 { text-wrap: balance; }
+  p, li { text-wrap: pretty; }
 
   /* motion ≤ 200 ms in the app; nothing moves for people who asked for less motion */
   @media (prefers-reduced-motion: reduce) {
@@ -107,4 +127,87 @@ button { touch-action: manipulation; }
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* ---------------------------------------------------------------- polish & motion utilities (P2-polish)
+   Opt-in classes anyone can use; all are transform / opacity / background-position (cheap on low-end Android),
+   all stop under prefers-reduced-motion. React helpers in src/components/motion/. */
+@keyframes pk-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pk-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pk-pop-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes pk-slide-in { from { opacity: 0; transform: translateX(var(--pk-slide-from, 12px)); } to { opacity: 1; transform: none; } }
+@keyframes pk-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes pk-blink { 0%, 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes pk-ping { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes pk-wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@keyframes pk-flow-y { from { background-position: 0 0; } to { background-position: 0 24px; } }
+@keyframes pk-flow-x { from { background-position: 0 0; } to { background-position: 24px 0; } }
+[dir="rtl"] { --pk-slide-from: -12px; }
+
+@layer components {
+  /* card: white, hairline ring, soft shadow */
+  .pk-card { background: var(--color-card); border-radius: 1.5rem; box-shadow: 0 0 0 1px var(--color-line), var(--shadow-card); }
+  /* interactive card: lifts a little on hover (pointer devices only), presses on tap */
+  .pk-card-hover { transition: transform .2s var(--ease-soft), box-shadow .2s var(--ease-soft); }
+  @media (hover: hover) {
+    .pk-card-hover:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--color-brand-100), var(--shadow-pop); }
+  }
+  .pk-press { transition: transform .12s var(--ease-soft); }
+  .pk-press:active { transform: scale(.97); }
+
+  /* skeleton shimmer (warm, never grey-blue) */
+  .pk-skeleton {
+    background: linear-gradient(90deg, var(--color-line) 0%, var(--color-brand-50) 50%, var(--color-line) 100%);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+
+  /* entrance on mount: add .pk-enter (or a Tailwind animate-* utility); children of .pk-stagger come in one by one */
+  .pk-enter { animation: var(--animate-fade-up); }
+  .pk-stagger > * { animation: var(--animate-fade-up); }
+  .pk-stagger > :nth-child(2) { animation-delay: 40ms; }
+  .pk-stagger > :nth-child(3) { animation-delay: 80ms; }
+  .pk-stagger > :nth-child(4) { animation-delay: 120ms; }
+  .pk-stagger > :nth-child(5) { animation-delay: 160ms; }
+  .pk-stagger > :nth-child(n+6) { animation-delay: 200ms; }
+
+  /* scroll reveal (src/components/motion/Reveal.tsx toggles .is-in). Website sections only: slower than app motion. */
+  .pk-reveal { opacity: 0; transition: opacity .55s var(--ease-soft) var(--pk-delay, 0ms), transform .55s var(--ease-soft) var(--pk-delay, 0ms); }
+  .pk-reveal-up { transform: translateY(18px); }
+  .pk-reveal-pop { transform: scale(.96); }
+  .pk-reveal-start { transform: translateX(var(--pk-slide-from, 12px)); }
+  .pk-reveal.is-in { opacity: 1; transform: none; }
+
+  /* typing caret (Typewriter) */
+  .pk-caret { display: inline-block; width: 2px; height: 1em; margin-inline-start: 2px; vertical-align: -.12em; border-radius: 2px; background: currentColor; animation: pk-blink 1s step-end infinite; }
+
+  /* live dot: a small green "live" signal with a soft ping */
+  .pk-live-dot { position: relative; display: inline-block; width: .55rem; height: .55rem; border-radius: 9999px; background: var(--color-safe); }
+  .pk-live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: pk-ping 1.8s ease-out infinite; }
+
+  /* ping ring behind an icon (wrap in a relative parent) */
+  .pk-ping { position: absolute; inset: 0; border-radius: 9999px; background: currentColor; opacity: .5; animation: pk-ping 1.8s ease-out infinite; pointer-events: none; }
+
+  /* voice bars (VoiceWave) */
+  .pk-wave { display: inline-flex; align-items: center; gap: 3px; height: 1.1rem; }
+  .pk-wave > span { display: block; width: 3px; height: 100%; border-radius: 9999px; transform: scaleY(.3); transform-origin: center; transition: transform .2s var(--ease-soft); }
+  .pk-wave.is-listening > span { animation: pk-wave .7s ease-in-out infinite; }
+  .pk-wave.is-speaking > span { animation: pk-wave .45s ease-in-out infinite; }
+  .pk-wave.is-thinking > span { animation: pk-wave 1.2s ease-in-out infinite; opacity: .6; }
+  .pk-wave > span:nth-child(2) { animation-delay: .1s; }
+  .pk-wave > span:nth-child(3) { animation-delay: .2s; }
+  .pk-wave > span:nth-child(4) { animation-delay: .3s; }
+  .pk-wave > span:nth-child(5) { animation-delay: .4s; }
+
+  /* flowing dashed connector lines (diagrams): vertical or horizontal */
+  .pk-flow-y { width: 2px; background-image: linear-gradient(var(--color-brand-400) 50%, transparent 50%); background-size: 2px 12px; animation: pk-flow-y .9s linear infinite; }
+  .pk-flow-x { height: 2px; background-image: linear-gradient(90deg, var(--color-brand-400) 50%, transparent 50%); background-size: 12px 2px; animation: pk-flow-x .9s linear infinite; }
+  [dir="rtl"] .pk-flow-x { animation-direction: reverse; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-reveal, .pk-reveal-up, .pk-reveal-pop, .pk-reveal-start { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .pk-skeleton, .pk-caret, .pk-live-dot::after, .pk-ping, .pk-wave > span, .pk-flow-y, .pk-flow-x, .pk-enter, .pk-stagger > * { animation: none !important; }
+  .pk-wave.is-speaking > span, .pk-wave.is-listening > span { transform: scaleY(.7); }
+  .pk-card-hover:hover { transform: none; }
 }

@@ -5,6 +5,7 @@ import { ChevronRight, FileText, Keyboard, Map as MapIcon, Siren, type LucideIco
 import { Link } from 'react-router-dom'
 import { StatusOrb } from '../components/hamdard'
 import { AppHeader } from '../components/layout/AppHeader'
+import { ProactiveInbox } from '../components/proactive'
 import { EmergencyCallButtons } from '../components/sos/EmergencyCallButtons'
 import { CategoryIcon } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
@@ -53,6 +54,9 @@ export default function HamdardHome() {
           <p className="text-base text-slate-600">{name ? t('hamdard.homeHelloName', { name }) : t('hamdard.homeHello')}</p>
           <h1 className="text-2xl font-bold text-ink">{t('hamdard.homeAsk')}</h1>
         </div>
+
+        {/* Proactive Hamdard inbox (spec §2.8, P2-proactive): renders nothing when empty */}
+        <ProactiveInbox />
 
         {/* primary action: talk */}
         <Link

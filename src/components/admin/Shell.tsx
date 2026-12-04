@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import {
-  Bell, Building2, FileText, LayoutDashboard, Languages, LogOut, Map as MapIcon, RefreshCw, Search, Siren, SquareKanban,
-  Users, X, type LucideIcon,
+  Bell, Building2, ChartColumn, FileText, LayoutDashboard, Languages, LogOut, Map as MapIcon, RefreshCw, Search, ShieldAlert,
+  ShieldCheck, Siren, SlidersHorizontal, SquareKanban, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -20,14 +20,19 @@ export const SECTION_ICON: Record<Section, LucideIcon> = {
   assignments: SquareKanban,
   sos: Siren,
   notifications: Bell,
+  moderation: ShieldAlert,
+  analytics: ChartColumn,
+  config: SlidersHorizontal,
 }
 
 function useBadges(): Partial<Record<Section, { n: number; tone: 'red' | 'amber' | 'muted' }>> {
-  const { overview: o } = useAdmin()
+  const { overview: o, p3 } = useAdmin()
   if (!o) return {}
+  const pendingOrgs = p3 ? p3.pending_orgs : o.orgs.pending
   return {
     reports: o.reports.today ? { n: o.reports.today, tone: 'muted' } : undefined,
-    orgs: o.orgs.pending ? { n: o.orgs.pending, tone: 'amber' } : undefined,
+    moderation: p3?.moderation ? { n: p3.moderation, tone: 'amber' } : undefined,
+    orgs: pendingOrgs ? { n: pendingOrgs, tone: 'amber' } : undefined,
     assignments: o.assignments.by_status.alerted ? { n: o.assignments.by_status.alerted, tone: 'red' } : undefined,
     sos: o.sos.active ? { n: o.sos.active, tone: 'red' } : undefined,
     notifications: o.notifications.today ? { n: o.notifications.today, tone: 'muted' } : undefined,
@@ -38,6 +43,21 @@ const BADGE_TONE = {
   red: 'bg-red-500 text-white',
   amber: 'bg-amber-400 text-amber-950',
   muted: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200/80',
+}
+
+/** Admin-only signal that demo-safe mode is on (cached AI answers for the scripted demo inputs). */
+export function DemoSafeBadge({ className }: { className?: string }) {
+  const { t } = useI18n()
+  const { p3, go } = useAdmin()
+  if (!p3?.demo_safe) return null
+  return (
+    <button type="button" onClick={() => go('config')} title={t('admin.ds_badgeHint')}
+      className={clsx('inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-3 text-xs font-bold text-amber-800 ring-1 ring-amber-300 hover:bg-amber-100', className)}>
+      <ShieldCheck className="size-4" />
+      <span className="hidden sm:inline">{t('admin.ds_badge')}</span>
+      <span className="sm:hidden">{t('admin.ds_badgeShort')}</span>
+    </button>
+  )
 }
 
 export function LivePill({ live, className }: { live: LiveState; className?: string }) {
@@ -233,6 +253,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <div className="lg:hidden"><Logo /></div>
             <SearchBox inputRef={searchRef} className="hidden max-w-xl flex-1 lg:flex" />
             <div className="flex-1" />
+            <DemoSafeBadge />
             <LivePill live={live} />
             {overview && (
               <span className="hidden text-xs text-slate-400 xl:inline">{t('admin.updated', { t: ago(overview.generated_at) })}</span>

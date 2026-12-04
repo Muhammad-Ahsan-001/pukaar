@@ -35,6 +35,7 @@ const LAZY_NAMESPACES = {
   qatra: () => import('./qatra'),
   milgayi: () => import('./milgayi'),
   admin: () => import('./admin'),
+  proactive: () => import('./proactive'),
 } satisfies Record<string, () => Promise<{ default: Namespace }>>
 export type LazyNamespace = keyof typeof LAZY_NAMESPACES
 

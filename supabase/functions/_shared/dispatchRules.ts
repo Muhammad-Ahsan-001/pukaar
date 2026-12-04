@@ -131,3 +131,117 @@ export function straightLineEtaS(distanceM: number): number {
   if (!Number.isFinite(distanceM) || distanceM <= 0) return 0
   return Math.round((distanceM * STRAIGHT_LINE_FACTOR) / URBAN_SPEED_MPS)
 }
+
+// ===================================================================================================== Phase 2: smart dispatch
+// Score = suitability x availability x ETA (spec §8). Code, never AI. Every factor is written to agent_trace
+// (dispatch / score_units) so the "Why this?" drawer can show why each unit was chosen.
+
+/** Capability vocabulary (§8.3). */
+export type Capability = 'als_ambulance' | 'burn_unit' | 'ladder_truck' | 'blood_bank' | 'icu' | 'trauma' | 'pharmacy_24h'
+  | 'cold_storage' | 'food_transport'
+
+export const CAPABILITY_LABEL: Record<string, { en: string; ur: string }> = {
+  als_ambulance: { en: 'ALS ambulance', ur: 'اے ایل ایس ایمبولینس' },
+  burn_unit: { en: 'burn unit', ur: 'برن یونٹ' },
+  ladder_truck: { en: 'ladder truck', ur: 'سیڑھی والی گاڑی' },
+  blood_bank: { en: 'blood bank', ur: 'بلڈ بینک' },
+  icu: { en: 'ICU', ur: 'آئی سی یو' },
+  trauma: { en: 'trauma centre', ur: 'ٹراما سینٹر' },
+  pharmacy_24h: { en: '24-hour pharmacy', ur: '24 گھنٹے فارمیسی' },
+  cold_storage: { en: 'cold storage', ur: 'کولڈ اسٹوریج' },
+  food_transport: { en: 'food transport', ur: 'کھانے کی ترسیل' },
+}
+
+/** One capability the incident needs, which unit types it applies to, and the fact that triggered it. */
+export interface CapabilityNeed {
+  capability: Capability
+  for_types: OrgType[]
+  signal: string
+  why_en: string
+  why_ur: string
+}
+
+const BURN_RE = /\bburn(s|ed|t)?\b|jhulas|jhuls|jal gay|jal gai|jal gaye|جھلس|جل گئ|جل گیا|جلنے/i
+
+/**
+ * Capabilities an incident needs, from its facts (report_attributes / clusters.attributes) and its text:
+ *   fire + people trapped                    -> ladder_truck (fire, rescue_1122)
+ *   burns (fact or words)                    -> burn_unit (hospital)
+ *   heavy bleeding / unconscious / not breathing -> als_ambulance (rescue_1122)
+ *   heavy bleeding (accident / health)       -> blood_bank (hospital, blood_bank)
+ */
+export function capabilityNeeds(category: Category | string, facts: Record<string, string>, text = ''): CapabilityNeed[] {
+  const a = facts ?? {}
+  const v = (k: string) => normAnswer(a[k])
+  const out: CapabilityNeed[] = []
+  const medical = ['accident', 'health', 'fire', 'hazard', 'flood'].includes(category)
+  if (category === 'fire' && affirmativeCount(a.people_trapped)) {
+    out.push({
+      capability: 'ladder_truck', for_types: ['fire', 'rescue_1122'], signal: 'people_trapped',
+      why_en: 'people trapped', why_ur: 'لوگ پھنسے ہوئے ہیں',
+    })
+  }
+  if (medical && (v('burns') === 'yes' || affirmativeCount(a.burns) || BURN_RE.test(text))) {
+    out.push({ capability: 'burn_unit', for_types: ['hospital'], signal: 'burns', why_en: 'burn injuries', why_ur: 'جھلسنے کے زخم' })
+  }
+  const bleeding = v('heavy_bleeding') === 'yes'
+  const unconscious = v('conscious') === 'no'
+  const notBreathing = v('breathing') === 'no'
+  if (medical && (bleeding || unconscious || notBreathing)) {
+    const sig = bleeding ? 'heavy_bleeding' : unconscious ? 'unconscious' : 'not_breathing'
+    out.push({
+      capability: 'als_ambulance', for_types: ['rescue_1122'], signal: sig,
+      why_en: bleeding ? 'heavy bleeding' : unconscious ? 'unconscious casualty' : 'not breathing',
+      why_ur: bleeding ? 'شدید خون بہہ رہا ہے' : unconscious ? 'زخمی بے ہوش ہے' : 'سانس نہیں لے رہا',
+    })
+  }
+  if ((category === 'accident' || category === 'health') && bleeding) {
+    out.push({
+      capability: 'blood_bank', for_types: ['hospital', 'blood_bank'], signal: 'heavy_bleeding',
+      why_en: 'blood may be needed', why_ur: 'خون کی ضرورت پڑ سکتی ہے',
+    })
+  }
+  return out
+}
+
+/** A unit of the right type that lacks a needed capability keeps this share of its suitability (per missing one). */
+export const CAPABILITY_MISSING_FACTOR = 0.6
+/** Suitability by playbook rank (ORG_TYPE_PREFERENCE index); unlisted types get the last value. */
+export const TYPE_SUITABILITY = [1, 0.8, 0.6, 0.5]
+/** Availability never drops below this (a busy unit is still better than no unit). */
+export const MIN_AVAILABILITY = 0.3
+/** Availability penalty per open (not yet acknowledged) alert and per acknowledged / in-progress job. */
+export const OPEN_ALERT_PENALTY = 0.15
+export const ACKED_LOAD_PENALTY = 0.35
+/** ETA half-weight: a unit 15 minutes away scores half of one that is already there. */
+export const ETA_HALF_MIN = 15
+/** Load window: assignments older than this do not count against a unit. */
+export const LOAD_WINDOW_S = 3 * 3600
+/** A unit holding this many open critical alerts is flagged when it gets another one. */
+export const DOUBLE_CRITICAL_AT = 1
+/** Availability below this counts as "not free" for the no-free-unit flag. */
+export const FREE_UNIT_MIN_AVAILABILITY = 0.5
+
+export interface UnitScoreInput {
+  rank: number
+  missing: number
+  openAlerts: number
+  ackedLoad: number
+  etaS: number | null
+}
+
+export interface UnitScore { suitability: number; availability: number; eta_factor: number; score: number }
+
+function r3(n: number): number {
+  return Math.round(n * 1000) / 1000
+}
+
+/** score = suitability x availability x ETA factor (all 0..1, rounded to 3 decimals). */
+export function unitScore(i: UnitScoreInput): UnitScore {
+  const base = TYPE_SUITABILITY[i.rank] ?? TYPE_SUITABILITY[TYPE_SUITABILITY.length - 1]
+  const suitability = r3(base * Math.pow(CAPABILITY_MISSING_FACTOR, Math.max(0, i.missing)))
+  const availability = r3(Math.max(MIN_AVAILABILITY, 1 / (1 + OPEN_ALERT_PENALTY * Math.max(0, i.openAlerts) + ACKED_LOAD_PENALTY * Math.max(0, i.ackedLoad))))
+  const etaMin = i.etaS == null ? 30 : Math.max(0, i.etaS) / 60
+  const eta_factor = r3(1 / (1 + etaMin / ETA_HALF_MIN))
+  return { suitability, availability, eta_factor, score: r3(suitability * availability * eta_factor) }
+}

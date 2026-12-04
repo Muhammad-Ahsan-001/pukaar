@@ -279,3 +279,165 @@ export const adminApi = {
     return data.signedUrl
   },
 }
+
+// ================================================================ Phase 3 (supabase/migrations/20261204003400_p3_admin.sql)
+
+export interface AdminP3Status { demo_safe: boolean; moderation: number; pending_orgs: number; disabled_users: number }
+
+export interface AppConfigRow { key: string; value: unknown; updated_at: string; updated_by_name: string | null }
+
+export interface OrgQueueRow {
+  id: string
+  name: string
+  org_type: OrgType
+  categories: Category[]
+  capabilities: string[]
+  radius_m: number | null
+  approved: boolean
+  is_demo: boolean
+  source: string
+  available: boolean
+  created_at: string
+  lat: number
+  lng: number
+  owner_id: string
+  owner_name: string | null
+  owner_email: string | null
+  phone_masked: string | null
+  review_decision: 'approved' | 'rejected' | 'revoked' | null
+  review_note: string | null
+  reviewed_at: string | null
+  pending: boolean
+}
+
+export interface PersonRow {
+  id: string
+  role: Role
+  display_name: string | null
+  phone_masked: string | null
+  language: 'ur' | 'en'
+  trust_score: number
+  is_demo: boolean
+  home_area: string | null
+  onboarded_at: string | null
+  created_at: string
+  email: string | null
+  last_sign_in_at: string | null
+  is_anonymous: boolean
+  disabled: boolean
+  disabled_reason: string | null
+  report_count: number
+  spam_count: number
+  org_count: number
+}
+
+export interface PersonDetail {
+  id: string
+  role: Role
+  display_name: string | null
+  /** full number: admin detail view only */
+  phone: string | null
+  email: string | null
+  language: 'ur' | 'en'
+  trust_score: number
+  is_demo: boolean
+  home_area: string | null
+  created_at: string
+  last_sign_in_at: string | null
+  is_anonymous: boolean
+  location_mode: string | null
+  disabled: boolean
+  disabled_reason: string | null
+  disabled_at: string | null
+  orgs: { id: string; name: string; org_type: OrgType; approved: boolean }[]
+  reports: { id: string; created_at: string; category: Category; status: ReportStatus; is_spam: boolean; title_en: string | null; title_ur: string | null }[]
+  conversations: number
+}
+
+export interface ModReport {
+  id: string
+  created_at: string
+  category: Category
+  urgency: Urgency
+  status: ReportStatus
+  title_en: string | null
+  title_ur: string | null
+  text_preview: string
+  summary_ur: string | null
+  is_spam: boolean
+  spam_reason: string | null
+  confidence: number
+  ai_reason: string | null
+  address_text: string | null
+  cluster_id: string | null
+  input_modes: string[] | null
+  is_demo: boolean
+  reporter_name: string | null
+  reporter_trust: number | null
+  reporter_phone_masked: string | null
+  reporter_spam_count: number
+}
+
+export interface ModBlood {
+  id: string
+  created_at: string
+  blood_group: string
+  component: string
+  units: number
+  hospital_name: string | null
+  fraud_flags: string[]
+  held_reason: string | null
+  source: string
+  duplicate_count: number
+  is_demo: boolean
+  needed_by: string | null
+  text_preview: string
+  contact_masked: string | null
+  requester_name: string | null
+  requester_trust: number | null
+}
+
+export interface ModerationQueue { reports: ModReport[]; blood: ModBlood[]; generated_at: string }
+
+export interface Analytics {
+  generated_at: string
+  days: number
+  from: string
+  incidents_by_day: { day: string; category: Category; n: number }[]
+  incidents_by_category: Partial<Record<Category, number>>
+  response: {
+    incidents: number; acked: number; resolved: number
+    median_ack_s: number | null; median_start_s: number | null; median_resolve_s: number | null
+  }
+  response_by_category: { category: Category; n: number; median_ack_s: number | null; median_resolve_s: number | null }[]
+  conversations: { total: number; all_time: number; submitted: number; by_mode: Record<string, number>; by_day: { day: string; n: number }[] }
+  medicine: { available: boolean; requests?: number; no_stock?: number; reserved?: number; top_shortages?: { name: string; n: number }[] }
+  blood: {
+    available: boolean; requests?: number; held?: number; fulfilled?: number
+    by_group?: { group: string; requests: number; units: number; fulfilled_units: number }[]
+  }
+}
+
+export const adminP3 = {
+  status: () => rpc<AdminP3Status>('admin_p3_status'),
+  getConfig: () => rpc<AppConfigRow[]>('admin_get_config'),
+  /** value null = reset to the built-in default */
+  setConfig: (key: string, value: unknown) => rpc<{ key: string; value: unknown }>('admin_set_config', { p_key: key, p_value: value }),
+  setDemoSafe: (on: boolean) => rpc<{ key: string; value: unknown }>('admin_set_config', { p_key: 'demo_safe', p_value: on }),
+  orgQueue: () => rpc<{ temp_demo_units: number; rows: OrgQueueRow[] }>('admin_org_queue'),
+  reviewOrg: (org: string, decision: 'approve' | 'reject' | 'revoke', note?: string | null, capabilities?: string[] | null) =>
+    rpc<{ id: string; approved: boolean; capabilities: string[] }>('admin_review_org', {
+      p_org: org, p_decision: decision, p_note: note ?? null, p_capabilities: capabilities ?? null,
+    }),
+  people: (o: { search?: string; role?: string; limit?: number; offset?: number } = {}) =>
+    rpc<Page<PersonRow>>('admin_people', { p_search: o.search || null, p_role: n(o.role), p_limit: o.limit ?? 30, p_offset: o.offset ?? 0 }),
+  person: (id: string) => rpc<PersonDetail>('admin_user_detail', { p_user: id }),
+  setDisabled: (id: string, disabled: boolean, reason?: string | null) =>
+    rpc<{ id: string; disabled: boolean; auth_ban: boolean }>('admin_set_user_disabled', { p_user: id, p_disabled: disabled, p_reason: reason ?? null }),
+  moderation: () => rpc<ModerationQueue>('admin_moderation_queue'),
+  moderateReport: (id: string, decision: 'approve' | 'reject', note?: string | null) =>
+    rpc<{ id: string; is_spam: boolean; decision: string }>('admin_moderate_report', { p_report: id, p_decision: decision, p_note: note ?? null }),
+  recordDecision: (type: 'report' | 'blood', id: string, decision: 'approve' | 'reject' | 'release', note?: string | null) =>
+    rpc<null>('admin_record_decision', { p_type: type, p_id: id, p_decision: decision, p_note: note ?? null }),
+  analytics: (days = 14) => rpc<Analytics>('admin_analytics', { p_days: days }),
+}

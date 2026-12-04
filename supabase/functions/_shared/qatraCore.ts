@@ -912,3 +912,28 @@ export async function upkeep(row: RequestRow): Promise<boolean> {
     return false
   }
 }
+
+// ---------------------------------------------------------------- Care Coordinator standby (P2-coord)
+
+/**
+ * Ask the W8 standby path (SQL qatra_care_coordinator_check) for this cluster's suggested O- standby: an accident
+ * that is dispatched and whose facts say heavy bleeding / unconscious gets ONE held request at the nearest capable
+ * hospital (an already-alerted hospital first); donors are asked only after that hospital confirms (qatra `verify`).
+ * Idempotent. Returns the request row (or null when no standby applies / on error). Never throws.
+ */
+export async function ensureCareStandby(clusterId: string): Promise<RequestRow | null> {
+  if (!isUuid(clusterId)) return null
+  try {
+    const admin = adminClient()
+    const { data: id, error } = await admin.rpc('qatra_care_coordinator_check', { p_cluster: clusterId })
+    if (error) {
+      console.warn('[qatra] care standby check failed', error.message)
+      return null
+    }
+    if (typeof id !== 'string' || !isUuid(id)) return null
+    return await loadRow(id)
+  } catch (e) {
+    console.warn('[qatra] care standby check threw', errMsg(e))
+    return null
+  }
+}

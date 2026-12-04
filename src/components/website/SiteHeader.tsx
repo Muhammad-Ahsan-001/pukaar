@@ -9,6 +9,7 @@ import { APP_LINKS, goApp, scrollToSection } from './links'
 const NAV: [id: string, key: string][] = [
   ['features', 'website.navFeatures'],
   ['hamdard', 'website.navHamdard'],
+  ['agents', 'website.navAgents'],
   ['judges', 'website.navJudges'],
   ['faq', 'website.navFaq'],
 ]

@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type DependencyList } from 'react'
-import type { AdminOverview } from '../../lib/adminApi'
+import type { AdminOverview, AdminP3Status } from '../../lib/adminApi'
 
-export type Section = 'overview' | 'map' | 'reports' | 'users' | 'orgs' | 'assignments' | 'sos' | 'notifications'
-export const SECTIONS: Section[] = ['overview', 'map', 'reports', 'users', 'orgs', 'assignments', 'sos', 'notifications']
+export type Section =
+  | 'overview' | 'map' | 'reports' | 'moderation' | 'users' | 'orgs' | 'assignments' | 'sos' | 'notifications' | 'analytics' | 'config'
+export const SECTIONS: Section[] = [
+  'overview', 'map', 'reports', 'moderation', 'users', 'orgs', 'assignments', 'sos', 'notifications', 'analytics', 'config',
+]
 export type LiveState = 'live' | 'connecting' | 'offline'
 
 export interface AdminCtx {
@@ -19,6 +22,9 @@ export interface AdminCtx {
   toast: (msg: string, tone?: 'ok' | 'error') => void
   /** ids that changed in the last realtime burst (rows flash briefly) */
   changed: Set<string>
+  /** Phase 3: demo-safe flag + moderation / pending-org badges (null until loaded or when the RPC is missing) */
+  p3: AdminP3Status | null
+  setP3: (p: AdminP3Status | null | ((prev: AdminP3Status | null) => AdminP3Status | null)) => void
 }
 
 export const AdminContext = createContext<AdminCtx | null>(null)
@@ -82,6 +88,7 @@ export function fmtDateTime(iso: string | null | undefined, withSeconds = false)
   const d = new Date(iso)
   if (!Number.isFinite(d.getTime())) return ''
   return LRI + d.toLocaleString('en-GB', {
+    timeZone: 'Asia/Karachi',
     day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', ...(withSeconds ? { second: '2-digit' } : {}),
   }) + PDI
 }
@@ -89,6 +96,6 @@ export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (!Number.isFinite(d.getTime())) return ''
-  return LRI + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + PDI
+  return LRI + d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + PDI
 }
 export const ltr = (s: string | number) => LRI + String(s) + PDI

@@ -1,5 +1,9 @@
-// Command Centre, Phase-1 minimal (spec §8 / §14 demo step; docs/CONTRACT-PUKAAR.md §2.2 W6, §8.2, §12). Owner: W6.
+// Command Centre (spec §8 / §14 demo step; docs/CONTRACT-PUKAAR.md §2.2, §8.2, §12). Phase 1: W6. Phase 2: P2-command.
 // Live counters (command_overview), the Command Advisor and every live incident with its units and "Why this?".
+// Phase 2 adds (src/components/command): advisor cards for merge duplicates / reassign / assign a unit / broadcast a
+// warning (one click via the `command` function, traced as command_advisor), insight sections (unacknowledged alerts
+// with live timers, delayed responses, duplicates, shortages, conflict flags), and a map with units, the coverage-gap
+// layer (coverage-grid function) and a separate Hotspots layer. Desktop: resizable list / map split.
 // Advisor rule (code, not AI): any unit that has not acknowledged for 60 s gets a next-best-action card "Escalate to
 // next unit"; one click runs command_escalate (W6 RPC: next eligible unit via find_responders_v2, the first unit stays
 // alerted, traced as agent `command_advisor`). The escalation timers keep running too (assignment-action `tick` every
@@ -10,10 +14,11 @@ import {
   TriangleAlert, type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Group, Panel, Separator } from 'react-resizable-panels'
 import '../components/dashboard/dashboard.css'
 import { chime } from '../components/alarm'
 import { ADVISOR_UNACKED_S, ackTimeoutS } from '../components/alarm/rules'
-import { DashboardMap } from '../components/dashboard/DashboardMap'
+import { AdvisorActions, buildAdvice, CommandMap, InsightsPanel, useCommandInsights } from '../components/command'
 import type { DashAssignment, MapFocus } from '../components/dashboard/types'
 import { useAssignments, type LiveState } from '../components/dashboard/useAssignments'
 import { isSos } from '../components/dashboard/useSosLive'
@@ -31,7 +36,6 @@ const OVERVIEW_MS = 30_000
 /** a finished advisor card stays visible this long (so the judge sees what happened) */
 const DONE_KEEP_MS = 3 * 60_000
 
-const EMPTY_SET: ReadonlySet<string> = new Set()
 const LRI = String.fromCharCode(0x2066)
 const PDI = String.fromCharCode(0x2069)
 
@@ -74,7 +78,7 @@ function mmss(ms: number): string {
 }
 
 export default function Command() {
-  const { t, pick, lang } = useI18n()
+  const { t, pick, lang, dir } = useI18n()
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const now = useNow(1000)
 
@@ -82,6 +86,8 @@ export default function Command() {
     if (fresh.some((a) => isSos(a) || a.urgency === 'critical' || a.urgency === 'high')) chime('new')
   }, [])
   const { items, loading, error, live, version, refresh } = useAssignments(null, onNew)
+  const insights = useCommandInsights(version)
+  const refreshAll = useCallback(() => { refresh(); insights.refresh() }, [refresh, insights.refresh])
 
   // ---- counters (command_overview; computed from the live list when the RPC is missing or the server is paused)
   const [overview, setOverview] = useState<CommandOverview | null>(null)
@@ -271,7 +277,7 @@ export default function Command() {
     const inc = incidents.find((i) => i.id === clusterId)
     if (inc) setFocus({ lat: inc.head.lat, lng: inc.head.lng })
   }, [incidents])
-  const selectedAssignment = selected ? activeIncidents.find((i) => i.id === selected)?.head.assignment_id ?? null : null
+  const adviceCount = useMemo(() => buildAdvice(insights.data, items, t, pick, lang).length, [insights.data, items, t, pick, lang])
 
   const counterTiles: { key: string; value: number; icon: LucideIcon; tone: 'plain' | 'warn' | 'danger' | 'ok' }[] = [
     { key: 'activeIncidents', value: counters.active_incidents, icon: ShieldAlert, tone: 'plain' },
@@ -302,14 +308,14 @@ export default function Command() {
       {/* advisor */}
       <section aria-labelledby="advisor-title">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="inline-flex size-9 items-center justify-center rounded-full bg-indigo-600 text-white">
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-brand-600 text-white">
             <RadioTower className="size-5" aria-hidden />
           </span>
           <h2 id="advisor-title" className="text-lg font-black text-ink">{t('command.advisorTitle')}</h2>
-          <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-800 ring-1 ring-indigo-200">{t('command.ruleBadge')}</span>
+          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-800 ring-1 ring-brand-200">{t('command.ruleBadge')}</span>
         </div>
         <p className="mb-3 text-[15px] text-slate-600">{t('command.advisorSubtitle', { s: ADVISOR_UNACKED_S })}</p>
-        {cards.length === 0 ? (
+        {cards.length === 0 && adviceCount === 0 ? (
           <div className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-slate-600">
             <CheckCircle2 className="size-8 shrink-0 text-green-600" aria-hidden />
             <div>
@@ -317,7 +323,7 @@ export default function Command() {
               <p className="text-sm">{t('command.advisorEmptyBody')}</p>
             </div>
           </div>
-        ) : (
+        ) : cards.length === 0 ? null : (
           <ul className="space-y-3">
             {cards.map(({ a, doneAt }) => (
               <li key={a.assignment_id}>
@@ -334,6 +340,14 @@ export default function Command() {
             ))}
           </ul>
         )}
+        <div className={clsx(cards.length > 0 && 'mt-3')}>
+          <AdvisorActions insights={insights.data} heads={items} onChanged={refreshAll} onShow={pickIncident} />
+        </div>
+      </section>
+
+      {/* Phase 2 insights: unacknowledged (live timers), delayed, duplicates, shortages, conflicts */}
+      <section aria-label={t('command.insightsTitle')}>
+        <InsightsPanel items={items} insights={insights.data} error={insights.error} now={now} onShow={pickIncident} onChanged={refreshAll} />
       </section>
 
       {/* live incidents */}
@@ -391,15 +405,13 @@ export default function Command() {
   )
 
   const map = (
-    <DashboardMap
-      items={mapItems}
-      selectedId={selectedAssignment}
-      highlightIds={EMPTY_SET}
-      areas={[]}
+    <CommandMap
+      incidents={mapItems}
+      units={insights.data?.units ?? []}
+      selectedCluster={selected}
       focus={focus}
-      fitKey="command"
-      ready={!loading}
-      onSelect={(id) => { const a = byId.get(id); if (a) pickIncident(a.cluster_id) }}
+      canRecompute
+      onSelect={pickIncident}
     />
   )
 
@@ -407,24 +419,33 @@ export default function Command() {
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--color-bg,#FBF8F3)]">
       <AppHeader />
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
-        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white shadow-sm">
+        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-sm">
           <RadioTower className="size-6" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-extrabold text-ink">{t('command.title')}</h1>
           <p className="truncate text-sm text-slate-500">{t('command.subtitle')}</p>
         </div>
-        <LiveDot live={live} onRefresh={refresh} />
+        <LiveDot live={live} onRefresh={refreshAll} />
       </div>
       {isDesktop ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(420px,1fr)_minmax(0,1.15fr)]">
-          <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-slate-200">{left}</div>
-          <div className="relative min-h-0">{map}</div>
+        <div className="flex min-h-0 flex-1" dir="ltr">
+          <Group id="pukaar-command" orientation="horizontal" className="h-full w-full">
+            <Panel id="command-list" defaultSize="46%" minSize="30%" className="h-full">
+              <div dir={dir} className="h-full min-h-0 overflow-y-auto overscroll-contain bg-[var(--color-bg,#FBF8F3)]">{left}</div>
+            </Panel>
+            <Separator className="group relative flex w-2.5 shrink-0 items-center justify-center bg-slate-100 outline-none hover:bg-brand-100 focus-visible:bg-brand-200">
+              <span aria-hidden className="h-12 w-1 rounded-full bg-slate-300 transition group-hover:bg-brand-500" />
+            </Separator>
+            <Panel id="command-map" minSize="25%" className="h-full">
+              <div className="relative h-full min-h-0">{map}</div>
+            </Panel>
+          </Group>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {left}
-          <div className="h-80 border-t border-slate-200">{map}</div>
+          <div className="h-[28rem] border-t border-slate-200">{map}</div>
         </div>
       )}
     </div>
@@ -450,8 +471,8 @@ function AdvisorCard({ a, now, done, outcome, busy, onEscalate, onShow }: {
 
   return (
     <article className={clsx('overflow-hidden rounded-2xl border-2 bg-white shadow-sm',
-      finished ? 'border-green-200' : 'border-indigo-200')}>
-      <div className={clsx('flex items-center gap-2 px-3 py-2 text-sm font-black', finished ? 'bg-green-50 text-green-900' : 'bg-indigo-50 text-indigo-900')}>
+      finished ? 'border-green-200' : 'border-brand-200')}>
+      <div className={clsx('flex items-center gap-2 px-3 py-2 text-sm font-black', finished ? 'bg-green-50 text-green-900' : 'bg-brand-50 text-brand-900')}>
         <RadioTower className="size-4.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{t('command.nextBestAction')}</span>
         {!finished && <span className="font-latin rounded-full bg-white px-2 py-0.5 text-xs font-extrabold text-orange-700 ring-1 ring-orange-200">{LRI}{waited}{PDI}</span>}
@@ -503,7 +524,7 @@ function AdvisorCard({ a, now, done, outcome, busy, onEscalate, onShow }: {
               type="button"
               disabled={busy}
               onClick={onEscalate}
-              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 text-lg font-black text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
+              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 text-lg font-black text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
             >
               {busy ? <Loader2 className="size-6 animate-spin" /> : <ArrowUpRight className="size-6" />}
               {busy ? t('command.escalating') : t('command.escalateCta')}

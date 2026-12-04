@@ -1,15 +1,12 @@
 import { Award, Heart } from 'lucide-react'
-import { useI18n } from '../../lib/i18n'
+import { translate, useI18n } from '../../lib/i18n'
 import { AiLabel } from '../ui'
 import { Logo, Wordmark } from '../brand'
 import { LangToggle } from '../landing/Brand'
 import { APP_LINKS, appHref, goApp } from './links'
 
-/**
- * Team names shown in the footer. Empty = "Team Pukaar" only. The team fills this in (a first name each is enough);
- * nothing personal is added by default.
- */
-const TEAM: string[] = []
+/** Team AVEZEA (spec §9 team footer): names as i18n keys so Urdu shows them in Urdu script. */
+const TEAM = ['website.team1', 'website.team2']
 
 export function SiteFooter() {
   const { t } = useI18n()
@@ -31,8 +28,17 @@ export function SiteFooter() {
           <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-ink/80">
             <Heart className="size-4 text-brand-600" aria-hidden />
             {t('website.footerTeam')}
-            {TEAM.length > 0 && <span className="font-latin text-muted">· {TEAM.join(' · ')}</span>}
           </p>
+          <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('website.footerTeamLabel')}>
+            {TEAM.map((k) => (
+              <li key={k} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-bg py-1 pe-3 ps-1 text-sm font-bold text-ink ring-1 ring-line">
+                <span className="font-latin inline-flex size-7 items-center justify-center rounded-full bg-brand-600 text-xs font-black text-white" aria-hidden>
+                  {translate('en', k).split(' ').map((w) => w[0]).join('').slice(0, 2)}
+                </span>
+                {t(k)}
+              </li>
+            ))}
+          </ul>
           <p className="mt-2 text-sm text-muted">{t('website.footerDemo')}</p>
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
             <AiLabel />

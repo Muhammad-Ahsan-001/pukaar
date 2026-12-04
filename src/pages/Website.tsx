@@ -1,12 +1,14 @@
 // / — the Pukaar website (docs/CONTRACT-PUKAAR.md §6.1, §12; spec §9 Phase-1 version). Owner: W10.
 // Hero "Ek pukaar, sab tak" + live counters → judge Quick Access (W1 grid) → how it works → features → Meet Hamdard
-// → for responders → emergency call buttons (W7) → SOS → install → SDGs → FAQ → built with → footer.
+// → behind Hamdard (agents, safety-as-code, trace) → for responders → emergency call buttons (W7) → SOS → install → SDGs
+// → FAQ → built with → footer. Phase 2 (P2-polish): bilingual typing chat demo, agent diagram, team footer, CSS motion.
 // The website router has no /app basename: links into the app use window.location.assign('/app/...') (links.ts).
 import clsx from 'clsx'
 import { ArrowRight, Mic } from 'lucide-react'
 import { LazyMotion, MotionConfig } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { BuiltWith } from '../components/landing/BuiltWith'
+import { AgentTeam } from '../components/website/AgentTeam'
 import { SosHighlight } from '../components/landing/SosHighlight'
 import { useLandingPins } from '../components/landing/shared'
 import '../components/landing/landing.css'
@@ -61,6 +63,7 @@ export default function Website() {
             <HowItWorks />
             <Features />
             <MeetHamdard />
+            <AgentTeam />
             <ForResponders />
             <EmergencyStrip />
             <SosHighlight onOpen={() => goApp(APP_LINKS.sos)} />

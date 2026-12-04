@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react'
 import { useI18n } from '../../lib/i18n'
 import { Reveal, SectionHead } from '../landing/shared'
 
-const QUESTIONS = [1, 2, 3, 4, 5, 6, 7] as const
+const QUESTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 
 /** FAQ with native <details> (works without JS state, keyboard and screen readers for free). */
 export function Faq() {
