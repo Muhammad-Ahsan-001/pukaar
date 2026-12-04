@@ -8,7 +8,7 @@ people in seconds: Rescue 1122, police, fire, hospitals, blood donors (**Qatra**
 NGOs. SOS works silently, even in disguise mode.
 
 - **Website:** https://pukaar.avezea.com · **App (installable PWA):** https://pukaar.avezea.com/app
-- **Team AVEZEA:** Muhammad Ahsan · Muhammad Bilal
+- **Team AVEZEA:** Muhammad Ahsan · Uswa Minael
 
 ## Screenshots
 

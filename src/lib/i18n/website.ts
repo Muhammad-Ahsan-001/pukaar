@@ -234,12 +234,12 @@ const en = {
   agTrace4: 'O− standby near POF Hospital',
 
   team1: 'Muhammad Ahsan',
-  team2: 'Muhammad Bilal',
+  team2: 'Uswa Minael',
   footerTeamLabel: 'Team AVEZEA',
   q8: 'What if the AI is slow or down?',
   a8: 'SOS and critical reports are sent by fixed code on category and place first. The AI only adds details afterwards, so help is never kept waiting.',
   q9: 'Who made Pukaar?',
-  a9: 'Team AVEZEA from Pakistan: Muhammad Ahsan and Muhammad Bilal, for a national competition.',
+  a9: 'Team AVEZEA from Pakistan: Muhammad Ahsan and Uswa Minael, for the DevFest Pakistan 2026 Buildathon by Google Developer Group Live Pakistan.',
 }
 
 const ur: Record<keyof typeof en, string> = {
@@ -460,12 +460,12 @@ const ur: Record<keyof typeof en, string> = {
   agTrace4: 'پی او ایف ہسپتال کے قریب او نیگیٹو تیار',
 
   team1: 'محمد احسن',
-  team2: 'محمد بلال',
+  team2: 'اسوہ منائل',
   footerTeamLabel: 'ٹیم AVEZEA',
   q8: 'اگر AI سست ہو یا بند ہو تو؟',
   a8: 'SOS اور سنگین رپورٹیں پہلے پکے کوڈ سے قسم اور جگہ پر بھیجی جاتی ہیں۔ AI بعد میں صرف تفصیل جوڑتا ہے، اس لیے مدد کبھی نہیں رکتی۔',
   q9: 'پکار کس نے بنائی؟',
-  a9: 'پاکستان کی ٹیم AVEZEA نے: محمد احسن اور محمد بلال، ایک قومی مقابلے کے لیے۔',
+  a9: 'پاکستان کی ٹیم AVEZEA نے: محمد احسن اور اسوہ منائل، گوگل ڈیولپر گروپ لائیو پاکستان کے DevFest Pakistan 2026 Buildathon کے لیے۔',
 }
 
 export default { en, ur } satisfies Namespace

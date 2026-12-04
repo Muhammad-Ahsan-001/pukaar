@@ -108,7 +108,8 @@ export default {
 
     ctaTitle: 'Something wrong in your street?',
     ctaBody: 'Tell Hamdard in your own voice. It takes less than a minute.',
-    footerCredit: 'Build with Google Hackathon · GDGoC CUI',
+    footerCredit: 'DevFest Pakistan 2026 Buildathon',
+    footerCreditBy: 'By Google Developer Group Live Pakistan',
     footerMade: 'Made in Islamabad for every neighbourhood',
     footerSos: 'SOS',
   },
@@ -217,7 +218,8 @@ export default {
 
     ctaTitle: 'آپ کی گلی میں کوئی مسئلہ ہے؟',
     ctaBody: 'اپنی آواز میں ہمدرد کو بتائیں۔ ایک منٹ سے بھی کم لگتا ہے۔',
-    footerCredit: 'Build with Google Hackathon · GDGoC CUI',
+    footerCredit: 'DevFest Pakistan 2026 Buildathon',
+    footerCreditBy: 'By Google Developer Group Live Pakistan',
     footerMade: 'اسلام آباد میں بنایا گیا، ہر محلے کے لیے',
     footerSos: 'SOS',
   },

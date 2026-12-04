@@ -67,7 +67,16 @@ export function SiteFooter() {
       <div className="mx-auto mt-10 flex max-w-6xl flex-col items-center justify-between gap-3 border-t border-line pt-6 text-sm text-muted sm:flex-row">
         <span className="font-latin inline-flex items-center gap-2 rounded-full bg-bg px-3.5 py-1.5 text-xs font-bold tracking-wide text-ink/80 ring-1 ring-line">
           <Award className="size-4 text-brand-600" aria-hidden />
-          {t('landing.footerCredit')}
+          <span>{t('landing.footerCredit')}</span>
+          <span aria-hidden>·</span>
+          <a
+            href="https://gdg.community.dev/gdg-live-pakistan/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-brand-600/40 underline-offset-2 transition hover:text-brand-700"
+          >
+            {t('landing.footerCreditBy')}
+          </a>
         </span>
         <span>{t('website.footerRights')}</span>
       </div>
