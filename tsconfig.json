@@ -1,3 +1,4 @@
+// Pukaar: solution file. `tsc -b` type-checks the three projects below (app, Vite/node config, service worker).
 {
   "files": [],
   "references": [

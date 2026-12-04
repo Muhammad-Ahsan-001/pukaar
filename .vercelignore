@@ -4,3 +4,8 @@ supabase
 .env
 node_modules
 dist
+# local-only files: credential files, editor/agent settings, private submission notes
+*.key
+.claude
+docs/security
+docs/submission

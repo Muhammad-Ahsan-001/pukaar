@@ -1,3 +1,4 @@
+// Pukaar web app (website at / and the installable app at /app): React 19 + Vite, browser DOM types.
 {
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
