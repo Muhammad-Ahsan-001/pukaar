@@ -25,7 +25,7 @@ const PDI = String.fromCharCode(0x2069)
 
 /** "5 min ago", re-rendered by a shared 30 s ticker. */
 export function TimeAgo({ iso, className }: { iso: string | null | undefined; className?: string }) {
-  useNow(30_000)
+  useNow(1000)
   const ago = useTimeAgo()
   return <span className={className}>{ago(iso)}</span>
 }
@@ -67,7 +67,7 @@ export function LiveTimer({ a, className }: { a: DashAssignment; className?: str
   }
   const ms = Math.max(0, now - Date.parse(a.alerted_at))
   const s = Math.floor(ms / 1000)
-  const label = ms < 3600_000 ? `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : formatDuration(ms, t)
+  const label = formatDuration(ms, t)
   const late = state === 'new' && s >= ackTimeoutS(a.category, a.urgency)
   return (
     <span

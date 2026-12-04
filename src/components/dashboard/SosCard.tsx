@@ -32,10 +32,7 @@ function Elapsed({ since, running }: { since: string; running: boolean }) {
   const { t } = useI18n()
   const now = useNow(1000, running)
   const ms = Math.max(0, now - new Date(since).getTime())
-  const s = Math.floor(ms / 1000)
-  const time = ms < 3600_000
-    ? `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-    : formatDuration(ms, t)
+  const time = formatDuration(ms, t)
   return (
     <p className="flex items-center gap-2 text-base font-extrabold" style={{ color: SOS_RED }} role="timer" aria-live="off">
       <TriangleAlert className="size-5 shrink-0" />

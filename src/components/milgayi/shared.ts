@@ -3,6 +3,7 @@ import { ArrowLeftRight, CheckCircle2, Clock, XCircle, type LucideIcon } from 'l
 import { ApiError } from '../../lib/api'
 import type { CatalogItem, MedicineRequestView, PharmacyReplyView } from '../../lib/contract'
 import { MediaUploadError } from '../../lib/media'
+import { fmtDHMS } from '../../lib/duration'
 
 export type ReplyStatus = PharmacyReplyView['status']
 export type RequestStatus = MedicineRequestView['status']
@@ -95,6 +96,5 @@ export function formLabel(f: string | null | undefined, lang: 'ur' | 'en'): stri
 
 /** m:ss for short countdowns (the 3-minute widen timer). */
 export function mmss(ms: number): string {
-  const s = Math.max(0, Math.ceil(ms / 1000))
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  return fmtDHMS(Math.ceil(Math.max(0, ms) / 1000) * 1000)
 }

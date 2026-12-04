@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { URGENCY_META } from '../../lib/categories'
+import { fmtDHMS } from '../../lib/duration'
 import type { DashAssignment, DashTab } from './types'
 
 type T = (key: string, vars?: Record<string, string | number>) => string
@@ -73,21 +74,13 @@ export function useMediaQuery(query: string): boolean {
 // ---------------------------------------------------------------------------
 
 /** Human duration: "12 min", "2 h 5 min", "1 d 3 h". */
-export function formatDuration(ms: number, t: T): string {
-  const totalMin = Math.max(0, Math.round(ms / 60000))
-  if (totalMin < 60) return t('dashboard.durMin', { m: totalMin })
-  const totalH = Math.floor(totalMin / 60)
-  if (totalH < 24) return t('dashboard.durHourMin', { h: totalH, m: totalMin % 60 })
-  return t('dashboard.durDayHour', { d: Math.floor(totalH / 24), h: totalH % 24 })
+export function formatDuration(ms: number, _t?: T): string {
+  return fmtDHMS(ms)
 }
 
 /** Countdown: "2 h 14 min" when >= 1 h, otherwise a ticking "mm:ss". */
-export function formatCountdown(ms: number, t: T): string {
-  if (ms >= 3600_000) return formatDuration(ms, t)
-  const s = Math.max(0, Math.floor(ms / 1000))
-  const mm = String(Math.floor(s / 60)).padStart(2, '0')
-  const ss = String(s % 60).padStart(2, '0')
-  return `${mm}:${ss}`
+export function formatCountdown(ms: number, _t?: T): string {
+  return fmtDHMS(ms)
 }
 
 /** Distance in km with one decimal ("0.4 km", "3.2 km"). */

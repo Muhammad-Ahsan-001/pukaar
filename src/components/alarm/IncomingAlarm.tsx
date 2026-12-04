@@ -15,6 +15,7 @@ import { stopVibration, useAudioUnlocked, useSoundEnabled, vibrate } from './aud
 import { DECLINE_REASONS, type DeclineReason } from './rules'
 import { startSiren } from './siren'
 import './alarm.css'
+import { fmtDHMS } from '../../lib/duration'
 
 const LRI = String.fromCharCode(0x2066)
 const PDI = String.fromCharCode(0x2069)
@@ -44,8 +45,7 @@ function useSecondTick(on: boolean): number {
 }
 
 function mmss(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  return fmtDHMS(ms)
 }
 
 export interface IncomingAlarmProps {

@@ -13,14 +13,13 @@ import { commandAction, type CommandInsights } from '../../lib/api/command'
 import { CATEGORY_META } from '../../lib/categories'
 import type { Category } from '../../lib/types'
 import { useI18n } from '../../lib/i18n'
+import { fmtDHMS } from '../../lib/duration'
 
 const LRI = String.fromCharCode(0x2066)
 const PDI = String.fromCharCode(0x2069)
 
 function mmss(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  return fmtDHMS(ms)
 }
 
 function Section({ id, icon: Icon, title, count, tone = 'plain', children, hint }: {

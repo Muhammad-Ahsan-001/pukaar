@@ -4,6 +4,7 @@ import { Loader2, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { CATEGORY_META, URGENCY_META } from '../../lib/categories'
 import { useI18n } from '../../lib/i18n'
+import { fmtAgo } from '../../lib/duration'
 import { STATUS_META } from '../../lib/status'
 import type { Category, ReportStatus, Urgency } from '../../lib/types'
 
@@ -150,18 +151,10 @@ export function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; 
   )
 }
 
-/** "5 min ago" in the current language. */
+/** "5 min 12 sec ago" / "2 days 3 hrs ago" in the current language (days, hours, minutes, seconds). */
 export function useTimeAgo() {
-  const { t } = useI18n()
-  return (iso: string | null | undefined) => {
-    if (!iso) return ''
-    const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
-    if (mins < 1) return t('common.justNow')
-    if (mins < 60) return t('common.minutesAgo', { n: mins })
-    const h = Math.round(mins / 60)
-    if (h < 48) return t('common.hoursAgo', { n: h })
-    return t('common.daysAgo', { n: Math.round(h / 24) })
-  }
+  const { lang } = useI18n()
+  return (iso: string | null | undefined) => fmtAgo(iso, lang === 'ur' ? 'ur' : 'en')
 }
 
 /**

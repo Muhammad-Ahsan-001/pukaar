@@ -34,6 +34,7 @@ import { CATEGORY_META, URGENCY_META } from '../lib/categories'
 import { useI18n } from '../lib/i18n'
 import { TourLauncher } from '../components/tour'
 import { fmtPk, fmtPkTime, pkDateKey } from '../lib/time'
+import { fmtDHMS } from '../lib/duration'
 
 const TICK_MS = 15_000
 const OVERVIEW_MS = 30_000
@@ -80,9 +81,7 @@ function waiting(a: DashAssignment): boolean {
 }
 
 function mmss(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  return fmtDHMS(ms)
 }
 
 export default function Command() {
