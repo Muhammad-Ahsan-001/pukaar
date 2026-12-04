@@ -32,6 +32,7 @@ import {
 } from '../lib/api/dashboard'
 import { CATEGORY_META, URGENCY_META } from '../lib/categories'
 import { useI18n } from '../lib/i18n'
+import { TourLauncher } from '../components/tour'
 import { fmtPk, fmtPkTime, pkDateKey } from '../lib/time'
 
 const TICK_MS = 15_000
@@ -329,7 +330,7 @@ export default function Command() {
       </section>
 
       {/* advisor */}
-      <section aria-labelledby="advisor-title">
+      <section aria-labelledby="advisor-title" data-tour="advisor">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <span className="inline-flex size-9 items-center justify-center rounded-full bg-brand-600 text-white">
             <RadioTower className="size-5" aria-hidden />
@@ -441,6 +442,7 @@ export default function Command() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--color-bg,#FBF8F3)]">
       <AppHeader />
+      <TourLauncher id="command" />
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
         <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-sm">
           <RadioTower className="size-6" aria-hidden />
@@ -461,7 +463,7 @@ export default function Command() {
               <span aria-hidden className="h-12 w-1 rounded-full bg-slate-300 transition group-hover:bg-brand-500" />
             </Separator>
             <Panel id="command-map" minSize="25%" className="h-full">
-              <div className="relative h-full min-h-0">{map}</div>
+              <div data-tour="cmd-map" className="relative h-full min-h-0">{map}</div>
             </Panel>
           </Group>
         </div>

@@ -27,6 +27,7 @@ import { SiteFooter } from '../components/website/SiteFooter'
 import { SiteHeader } from '../components/website/SiteHeader'
 import '../components/website/site.css'
 import { useI18n } from '../lib/i18n'
+import { TourLauncher } from '../components/tour'
 
 const loadMotion = () => import('../components/landing/motionFeatures').then((m) => m.default)
 
@@ -46,6 +47,7 @@ export default function Website() {
   const [ctaVisible, setCtaVisible] = useState(true)
   useEffect(() => {
     const el = ctaRef.current
+    el?.setAttribute('data-tour', 'talk')
     if (!el || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(([e]) => setCtaVisible(e.isIntersecting), { threshold: 0 })
     io.observe(el)
@@ -59,20 +61,21 @@ export default function Website() {
           <SiteHeader />
           <main id="main">
             <Hero ref={ctaRef} pins={pins} />
-            <JudgeAccess />
+            <div data-tour="judge"><JudgeAccess /></div>
             <HowItWorks />
-            <Features />
+            <div data-tour="features"><Features /></div>
             <MeetHamdard />
             <AgentTeam />
             <ForResponders />
             <EmergencyStrip />
-            <SosHighlight onOpen={() => goApp(APP_LINKS.sos)} />
+            <div data-tour="sos"><SosHighlight onOpen={() => goApp(APP_LINKS.sos)} /></div>
             <InstallApp />
             <Sdgs />
             <Faq />
             <BuiltWith />
           </main>
           <SiteFooter />
+          <TourLauncher id="website" className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] start-3 z-30 inline-flex size-11 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-slate-200 transition hover:text-brand-800 active:scale-95 lg:bottom-4" />
 
           {/* phones: Hamdard stays one tap away */}
           <div className={clsx('site-float fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 lg:hidden', ctaVisible && 'is-hidden')}>

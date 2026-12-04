@@ -44,6 +44,7 @@ import { useShift, type WakeState } from '../hooks/useShift'
 import { assignmentAction } from '../lib/api/dashboard'
 import { CATEGORY_META, EMERGENCY_CATEGORIES, URGENCY_META } from '../lib/categories'
 import { useI18n } from '../lib/i18n'
+import { TourLauncher } from '../components/tour'
 import { supabase } from '../lib/supabase'
 import type { Category, OrgType } from '../lib/types'
 
@@ -606,7 +607,7 @@ export function DashboardBody({ orgs, pendingOrgs, seesAll, onUnknownOrg }: {
     <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
       <Power className="size-6 shrink-0 text-amber-700" aria-hidden />
       <p className="min-w-0 flex-1 text-sm font-semibold text-amber-950">{t('dashboard.shiftHint')}</p>
-      <button type="button" onClick={() => { void shift.start() }} disabled={shift.busy}
+      <button type="button" data-tour="shift" onClick={() => { void shift.start() }} disabled={shift.busy}
         className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-green-600 px-3 text-sm font-black text-white shadow-sm active:scale-[0.98] disabled:opacity-60">
         <Power className="size-4" /> {t('dashboard.shiftStart')}
       </button>
@@ -836,6 +837,7 @@ export function DashboardBody({ orgs, pendingOrgs, seesAll, onUnknownOrg }: {
         </>
       ))}
 
+      <TourLauncher id="dashboard" ready={!alarmTop} />
       <IncomingAlarm
         open={Boolean(alarmTop)}
         title={alarmTop ? (pick(alarmTop.title_en, alarmTop.title_ur) || (lang === 'ur' ? CATEGORY_META[alarmTop.category]?.ur : CATEGORY_META[alarmTop.category]?.en) || '') : ''}
@@ -969,7 +971,7 @@ function DeskLayout(p: {
         onResize={p.onPanelResize(id)}
         className="h-full"
       >
-        <div dir={p.dir} className="relative h-full min-h-0 overflow-hidden bg-white">
+        <div dir={p.dir} data-tour={`panel-${id}`} className="relative h-full min-h-0 overflow-hidden bg-white">
           {isCollapsed ? (
             <button
               type="button"
@@ -1062,7 +1064,7 @@ function ShiftButton({ onShift, wake, busy, onStart, onEnd }: {
   const { t } = useI18n()
   if (!onShift) {
     return (
-      <button type="button" onClick={onStart} disabled={busy}
+      <button type="button" data-tour="shift" onClick={onStart} disabled={busy}
         className="inline-flex min-h-11 items-center gap-2 rounded-full bg-green-600 px-4 text-sm font-black text-white shadow-sm active:scale-[0.98] disabled:opacity-60">
         <Power className="size-5" /> {t('dashboard.shiftStart')}
       </button>

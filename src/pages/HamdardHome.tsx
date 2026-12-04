@@ -13,6 +13,7 @@ import { CATEGORY_META, MODULE_META } from '../lib/categories'
 import type { Category } from '../lib/contract'
 import { useI18n } from '../lib/i18n'
 import '../components/hamdard/hamdard.css'
+import { TourLauncher } from '../components/tour'
 
 /** Category tiles, most urgent first (labels are everyday words, not category names). */
 const TILES: Category[] = ['accident', 'fire', 'food', 'health', 'water', 'safety', 'hazard', 'flood']
@@ -61,6 +62,7 @@ export default function HamdardHome() {
         {/* primary action: talk */}
         <Link
           to="/hamdard?mode=voice"
+          data-tour="talk"
           className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-md ring-2 ring-brand-100 transition active:scale-[0.99]"
         >
           <StatusOrb status="listening" mode="realtime" size={84} />
@@ -72,13 +74,14 @@ export default function HamdardHome() {
         </Link>
         <Link
           to="/hamdard?mode=text"
+          data-tour="type"
           className="-mt-2 inline-flex min-h-12 items-center justify-center gap-2 self-center rounded-full bg-white px-5 font-semibold text-ink shadow-sm ring-1 ring-slate-200 active:bg-slate-50"
         >
           <Keyboard className="size-5" aria-hidden /> {t('hamdard.typeCta')}
         </Link>
 
         {/* quick tiles: Hamdard starts with the category known */}
-        <section aria-labelledby="home-tiles">
+        <section aria-labelledby="home-tiles" data-tour="tiles">
           <h2 id="home-tiles" className="mb-2 text-base font-bold text-slate-700">{t('hamdard.tilesTitle')}</h2>
           <div className="grid grid-cols-4 gap-2">
             {TILES.map((c) => (
@@ -97,6 +100,7 @@ export default function HamdardHome() {
         {/* SOS: red because it is an emergency action */}
         <Link
           to="/sos"
+          data-tour="sos"
           className="flex min-h-[72px] items-center gap-3 rounded-2xl bg-red-600 px-4 py-3 text-white shadow-md transition active:scale-[0.99]"
         >
           <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-white/20" aria-hidden>
@@ -110,7 +114,7 @@ export default function HamdardHome() {
         </Link>
 
         {/* other modules */}
-        <section aria-labelledby="home-modules">
+        <section aria-labelledby="home-modules" data-tour="modules">
           <h2 id="home-modules" className="mb-2 text-base font-bold text-slate-700">{t('hamdard.modulesTitle')}</h2>
           <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
             <ModuleTile to="/qatra" icon={MODULE_META.blood.icon} color={MODULE_META.blood.color} soft={MODULE_META.blood.soft}
@@ -122,11 +126,12 @@ export default function HamdardHome() {
           </div>
         </section>
 
-        <section aria-labelledby="home-calls">
+        <section aria-labelledby="home-calls" data-tour="calls">
           <h2 id="home-calls" className="mb-2 text-base font-bold text-slate-700">{t('hamdard.callTitle')}</h2>
           <EmergencyCallButtons compact />
         </section>
       </main>
+      <TourLauncher id="home" />
     </div>
   )
 }
