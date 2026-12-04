@@ -79,6 +79,84 @@ function foldWithMap(s: string): { text: string; src: string; spans: [number, nu
   return { text, src, spans }
 }
 
+// ---------------------------------------------------------------- Devanagari -> Urdu script
+
+// The STT models often write Urdu speech in Devanagari (Hindi script), even with language 'ur'. Police in Pakistan
+// read Urdu script, and the keyword rules are Urdu-first, so the sos function transliterates chunk transcripts with
+// this letter map (unvocalised Urdu spelling: short vowels dropped, doubled consonants written once).
+const DEV_CONS: Record<string, string> = {
+  'क': 'ک', 'ख': 'کھ', 'ग': 'گ', 'घ': 'گھ', 'ङ': 'ن', 'च': 'چ', 'छ': 'چھ', 'ज': 'ج', 'झ': 'جھ', 'ञ': 'ن',
+  'ट': 'ٹ', 'ठ': 'ٹھ', 'ड': 'ڈ', 'ढ': 'ڈھ', 'ण': 'ن', 'त': 'ت', 'थ': 'تھ', 'द': 'د', 'ध': 'دھ', 'न': 'ن', 'ऩ': 'ن',
+  'प': 'پ', 'फ': 'پھ', 'ब': 'ب', 'भ': 'بھ', 'म': 'م', 'य': 'ی', 'र': 'ر', 'ऱ': 'ر', 'ल': 'ل', 'ळ': 'ل', 'व': 'و',
+  'श': 'ش', 'ष': 'ش', 'स': 'س', 'ह': 'ہ',
+}
+/** consonant + nukta (U+093C) */
+const DEV_NUKTA: Record<string, string> = { 'क': 'ق', 'ख': 'خ', 'ग': 'غ', 'ज': 'ز', 'फ': 'ف', 'ड': 'ڑ', 'ढ': 'ڑھ', 'य': 'ی' }
+/** vowel signs: [medial, word-final] */
+const DEV_MATRA: Record<string, [string, string]> = {
+  'ा': ['ا', 'ا'], 'ि': ['', 'ی'], 'ी': ['ی', 'ی'], 'ु': ['', 'و'], 'ू': ['و', 'و'], 'ृ': ['ر', 'ر'],
+  'े': ['ی', 'ے'], 'ै': ['ی', 'ے'], 'ो': ['و', 'و'], 'ौ': ['و', 'و'], 'ॉ': ['ا', 'ا'], 'ॅ': ['ی', 'ے'],
+}
+/** independent vowels: [word-initial, after a vowel] */
+const DEV_VOWEL: Record<string, [string, string]> = {
+  'अ': ['ا', 'ا'], 'आ': ['آ', 'ا'], 'इ': ['ا', 'ئ'], 'ई': ['ای', 'ئی'], 'उ': ['ا', 'و'], 'ऊ': ['او', 'و'],
+  'ऋ': ['ر', 'ر'], 'ए': ['ای', 'ئی'], 'ऐ': ['ای', 'ئی'], 'ओ': ['او', 'ؤ'], 'औ': ['او', 'ؤ'], 'ऑ': ['آ', 'ا'],
+}
+/** whole words the letter map spells badly (keys NFC, like the text: nukta letters decomposed) */
+const DEV_WORDS: Record<string, string> = Object.fromEntries(Object.entries({
+  'कि': 'کہ', 'वरना': 'ورنہ', 'ज़रा': 'ذرا', 'जरा': 'ذرا', 'यानी': 'یعنی', 'चाय': 'چائے', 'बाजार': 'بازار',
+}).map(([k, v]) => [k.normalize('NFC'), v]))
+const DEV_WORD_CHAR = /[ऀ-ॣॱ-ॿ]/
+const DEV_ANY = /[ऀ-ॿ]/
+
+export function hasDevanagari(s: string): boolean {
+  return DEV_ANY.test(s ?? '')
+}
+
+function devWord(w: string): string {
+  if (DEV_WORDS[w]) return DEV_WORDS[w]
+  const c = Array.from(w)
+  let out = ''
+  const isFinal = (k: number) => k >= c.length || !DEV_WORD_CHAR.test(c[k])
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i]
+    if (DEV_CONS[ch]) {
+      const nukta = c[i + 1] === '़'
+      const letter = nukta ? (DEV_NUKTA[ch] ?? DEV_CONS[ch]) : DEV_CONS[ch]
+      if (nukta) i++
+      // doubled consonant (च्छ, क्क, त्त): written once in Urdu
+      if (c[i + 1] === '्' && c[i + 2] && DEV_CONS[c[i + 2]] && DEV_CONS[c[i + 2]][0] === letter[0] && c[i + 3] !== '़') continue
+      out += letter
+    } else if (DEV_MATRA[ch]) {
+      out += DEV_MATRA[ch][isFinal(i + 1) ? 1 : 0]
+    } else if (DEV_VOWEL[ch]) {
+      out += DEV_VOWEL[ch][i === 0 ? 0 : 1]
+    } else if (ch === 'ं' || ch === 'ँ') {
+      out += isFinal(i + 1) ? 'ں' : c[i + 1] === 'न' ? 'ں ' : 'ن'
+    } else if (ch === 'ः') {
+      out += 'ہ'
+    } else if (ch === '्' || ch === '़' || ch === 'ऽ') {
+      // virama / stray nukta / avagraha: no letter
+    } else {
+      out += ch
+    }
+  }
+  return out
+}
+
+/** Urdu-script rendering of any Devanagari in `s` (other text untouched; returns `s` when there is none). */
+export function devanagariToUrdu(s: string): string {
+  if (!hasDevanagari(s)) return s
+  const src = s.normalize('NFC')
+  return src
+    .replace(/[ऀ-ॣॱ-ॿ]+/g, (w) => devWord(w))
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966))
+    .replace(/[।॥]/g, '۔')
+    .replace(/,/g, '،')
+    .replace(/\?/g, '؟')
+    .replace(/;/g, '؛')
+}
+
 // ---------------------------------------------------------------- deterministic pass
 
 interface KeywordRule { id: string; re: RegExp }
@@ -97,6 +175,7 @@ function rule(id: string, source: string): KeywordRule {
 const HIGH_RULES: KeywordRule[] = [
   // Roman Urdu / Punjabi
   rule('maar_dunga', String.raw`\bmaa?r\s*d(?:u|oo)n?\s*g[aie]\b`),
+  rule('maar_dalunga', String.raw`\bmaa?r\s*daa?l(?:u|oo)n?\s*g[aie]\b`),
   rule('jaan_se_maar', String.raw`\bjaa?n\s*(?:se|say|sey|ton|to)\s*maa?r`),
   rule('qatal', String.raw`\bqa+ta?l\b`),
   rule('chaqu_chhuri', String.raw`\b(?:cha+q+u+|chh?u+r+i)\b`),
@@ -113,19 +192,26 @@ const HIGH_RULES: KeywordRule[] = [
   rule('stop_hitting', String.raw`\bstop\s+hitting\b`),
   // Urdu script (folded by normalizeForMatch)
   rule('ur_maar_dunga', 'مار\\s*دوں\\s*گ[اےی]'),
+  rule('ur_maar_dalunga', 'مار\\s*ڈال(?:وں|و)\\s*گ[اےی]'),
   rule('ur_jaan_se_maar', 'جان\\s*سے\\s*مار'),
-  rule('ur_qatal', 'قتل'),
-  rule('ur_chaqu_chhuri', 'چاقو|چھری'),
+  rule('ur_qatal', 'قتل|کتل'),
+  rule('ur_chaqu_chhuri', 'چا[قک]و|چھری'),
   rule('ur_goli_maar', 'گولی\\s*مار'),
   rule('ur_utha_le_ja', 'اٹھا\\s*(?:کر|کے)\\s*لے\\s*جا'),
   rule('ur_chhor_do', 'چھوڑ\\s*دو'),
   rule('ur_bachao', 'بچاؤ'),
   rule('ur_madad_karo', 'مدد\\s*کر'),
-  // Hindi-script STT output of the same Urdu phrases
+  // Hindi-script STT output of the same Urdu phrases (the STT models often write Urdu speech in Devanagari; the sos
+  // function also transliterates chunk transcripts with devanagariToUrdu(), so these cover other callers)
   rule('hi_bachao', 'बचाओ'),
   rule('hi_chhor_do', 'छोड़\\s*दो'),
   rule('hi_jaan_se_maar', 'जान\\s*से\\s*मार'),
   rule('hi_madad', 'मदद\\s*कर'),
+  rule('hi_maar_dunga', 'मार\\s*(?:द[ुू]|डाल[ुू])ं?\\s*ग[ाीे]'),
+  rule('hi_goli_maar', 'गोली\\s*मार'),
+  rule('hi_qatal', 'क़त्ल'),
+  rule('hi_chaqu_chhuri', 'चाक़[ुू]|छ[ुू]री'),
+  rule('hi_utha_le_ja', 'उठा\\s*(?:के|कर|क)\\s*ले\\s*जा'),
   // transcription sound markers for screaming
   rule('scream_marker', String.raw`[\[(*]\s*(?:screams?|screaming|shouting|yelling|crying|چیخ\S*)\s*[\])*]`),
 ]

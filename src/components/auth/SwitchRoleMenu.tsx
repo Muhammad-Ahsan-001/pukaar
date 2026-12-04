@@ -3,6 +3,7 @@
 // tile on this device only (verifyOtp replaces the local session): no global sign-out, other judges stay signed in.
 import { Repeat } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { loadNamespaces, useI18n } from '../../lib/i18n'
 import { Sheet } from '../ui'
@@ -29,10 +30,15 @@ function SwitchRoleButton() {
         <Repeat className="size-4" />
         <span className="hidden min-[400px]:inline">{pick('Role', 'کردار')}</span>
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        <p className="mb-3 text-sm text-slate-600">{t('quick.switchHint')}</p>
-        <QuickAccessGrid variant="menu" />
-      </Sheet>
+      {/* portalled: AppHeader is sticky with backdrop-blur, and a backdrop-filter ancestor becomes the containing
+          block of `position: fixed` children, which clipped this sheet to the 60 px header on home / dashboard */}
+      {open && createPortal(
+        <Sheet open onClose={() => setOpen(false)} title={label}>
+          <p className="mb-3 text-sm text-slate-600">{t('quick.switchHint')}</p>
+          <QuickAccessGrid variant="menu" />
+        </Sheet>,
+        document.body,
+      )}
     </>
   )
 }

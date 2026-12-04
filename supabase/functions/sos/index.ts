@@ -27,6 +27,7 @@ import { background, HttpError, json, readJson, serve } from '../_shared/http.ts
 import { notifyUsers } from '../_shared/notify.ts'
 import { adminClient, requireUser, type SupabaseClient } from '../_shared/supabase.ts'
 import {
+  devanagariToUrdu,
   isThreatLevel,
   keywordReason,
   keywordThreat,
@@ -828,7 +829,7 @@ async function actionPanic(admin: SupabaseClient, userId: string, id: string, b:
     return baseResponse(s, s.cluster_id ? { routed: toResponseRouted(await routedFor(s.cluster_id)) } : {})
   }
   const reason = text(b.reason, 200)
-  const transcript = text(b.transcript, 4000)
+  const transcript = devanagariToUrdu(text(b.transcript, 4000))
   const kw = transcript ? keywordThreat(transcript) : null
   // Guardian handing over its own alert (pending window / retry path): keep the bilingual threat reason
   const pend = trigger === 'guardian' ? pendingOf(s) : null
@@ -937,7 +938,8 @@ async function actionChunk(
   })()
   const [, stt] = await Promise.all([locP, sttP]) as [unknown, { text: string; language: string; failed?: boolean; quota?: boolean }]
   const sttMs = Math.round(performance.now() - t0)
-  const said = stt.text.trim()
+  // the STT often writes Urdu speech in Devanagari: police read (and the keyword rules expect) Urdu script
+  const said = devanagariToUrdu(stt.text.trim())
   const noSpeech = isNoSpeech(said)
 
   // ---- persist the chunk (upsert keeps it idempotent)

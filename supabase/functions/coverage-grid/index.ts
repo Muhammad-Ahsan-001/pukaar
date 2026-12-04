@@ -3,7 +3,9 @@
 //   { action: 'recompute', osrm?: bool } command / admin (or service role): rebuild the grid in the background
 //                                        (OSRM table API, one request per second, straight-line x 1.4 fallback);
 //                                        cells are written chunk by chunk, so polling 'get' shows progress
-import { COLS, GAP_S, GRID, readCoverage, recomputeCoverage, ROWS } from '../_shared/coverage.ts'
+import {
+  type CachedCell, cellBounds, COLS, GAP_S, GRID, loadStations, recomputeCoverage, ROWS, type Station,
+} from '../_shared/coverage.ts'
 import { background, HttpError, json, readJson, serve } from '../_shared/http.ts'
 import { adminClient, isServiceRequest, requireUser } from '../_shared/supabase.ts'
 import { traceAwait } from '../_shared/trace.ts'
@@ -12,6 +14,49 @@ interface Body { action?: 'get' | 'recompute'; osrm?: boolean }
 
 let running: Promise<unknown> | null = null
 let runningSince = 0
+
+/** PostgREST caps one response at 1000 rows (max_rows) whatever .limit() says; the grid has ROWS x COLS (1482) cells. */
+const PAGE = 1000
+
+/**
+ * Cached grid for the map, read page by page (the shared readCoverage() makes one request, so it stopped at 1000 cells
+ * and the northern rows, the Islamabad core, were missing from the map). Bounds from row / col; station names resolved.
+ */
+async function readAllCells(): Promise<{ cells: CachedCell[]; computed_at: string | null; stations: Station[] }> {
+  const admin = adminClient()
+  type Row = {
+    id: string; row: number; col: number; eta_1122_s: number | null; eta_fire_s: number | null
+    nearest_1122_org: string | null; nearest_fire_org: string | null; eta_source: 'osrm' | 'straight_line' | null
+    computed_at: string
+  }
+  const readPages = async (): Promise<Row[]> => {
+    const out: Row[] = []
+    for (let from = 0; from < ROWS * COLS + PAGE; from += PAGE) {
+      const { data, error } = await admin.from('coverage_grid_cells')
+        .select('id, row, col, eta_1122_s, eta_fire_s, nearest_1122_org, nearest_fire_org, eta_source, computed_at')
+        .order('row').order('col').range(from, from + PAGE - 1)
+      if (error) throw new Error(`coverage read: ${error.message}`)
+      const rows = (data ?? []) as Row[]
+      out.push(...rows)
+      if (rows.length < PAGE) break
+    }
+    return out
+  }
+  const [rows, stations] = await Promise.all([readPages(), loadStations().catch(() => [] as Station[])])
+  const names = new Map(stations.map((s) => [s.id, s.name]))
+  let computed: string | null = null
+  const cells = rows.map((r): CachedCell => {
+    if (!computed || r.computed_at > computed) computed = r.computed_at
+    return {
+      id: r.id, row: r.row, col: r.col, ...cellBounds(r.row, r.col),
+      eta_1122_s: r.eta_1122_s, eta_fire_s: r.eta_fire_s,
+      nearest_1122: r.nearest_1122_org ? names.get(r.nearest_1122_org) ?? null : null,
+      nearest_fire: r.nearest_fire_org ? names.get(r.nearest_fire_org) ?? null : null,
+      eta_source: r.eta_source,
+    }
+  })
+  return { cells, computed_at: computed, stations }
+}
 
 async function isCommand(userId: string): Promise<boolean> {
   const { data } = await adminClient().from('profiles').select('role').eq('id', userId).maybeSingle()
@@ -27,7 +72,7 @@ serve(async (req) => {
   const user = service ? null : await requireUser(req)
 
   if (action === 'get') {
-    const r = await readCoverage()
+    const r = await readAllCells()
     return json({
       ok: true,
       grid: { ...GRID, rows: ROWS, cols: COLS, gap_s: GAP_S },

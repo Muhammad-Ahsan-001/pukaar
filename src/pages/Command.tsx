@@ -35,6 +35,8 @@ const TICK_MS = 15_000
 const OVERVIEW_MS = 30_000
 /** a finished advisor card stays visible this long (so the judge sees what happened) */
 const DONE_KEEP_MS = 3 * 60_000
+/** an escalated unit with no follow-up unit after this long means the timer found no next unit */
+const NO_UNIT_GRACE_MS = 8_000
 
 const LRI = String.fromCharCode(0x2066)
 const PDI = String.fromCharCode(0x2069)
@@ -213,10 +215,16 @@ export default function Command() {
   /** What happened to a card that is no longer waiting (the timer escalated, the unit acknowledged, …). */
   const derivedOutcome = useCallback((a: DashAssignment): Outcome | null => {
     if (a.escalated_at || a.declined_at) {
+      const since = ts(a.escalated_at ?? a.declined_at)
+      // the unit alerted after this one (timer escalation: level + 1; Command reassign: same level, new alerted_at)
       const after = items
-        .filter((x) => x.cluster_id === a.cluster_id && (x.escalation_level ?? 0) > (a.escalation_level ?? 0)
-          && ts(x.alerted_at) >= ts(a.escalated_at ?? a.declined_at) - 5000)
+        .filter((x) => x.cluster_id === a.cluster_id && x.assignment_id !== a.assignment_id && x.org_id !== a.org_id
+          && ts(x.alerted_at) >= since - 5000
+          && ((x.escalation_level ?? 0) > (a.escalation_level ?? 0) || ts(x.alerted_at) >= since - 1000))
         .sort((x, y) => ts(x.alerted_at) - ts(y.alerted_at))[0]
+      // escalated, but no next unit appeared: the timer found none (one demo unit per type). Never claim "the next
+      // unit was alerted" then; wait a few seconds first because the new row can arrive after the escalated_at update.
+      if (!after && a.escalated_at && Date.now() - since > NO_UNIT_GRACE_MS) return { kind: 'no_unit' }
       return { kind: 'auto', toName: after?.org_name ?? null, level: after?.escalation_level ?? null }
     }
     if (a.acknowledged_at || a.status === 'claimed' || a.status === 'in_progress') return { kind: 'acked' }
