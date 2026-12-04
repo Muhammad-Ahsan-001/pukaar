@@ -7,7 +7,9 @@ agent, in Urdu, Roman Urdu or English. Hamdard asks only what matters, puts the 
 people in seconds: Rescue 1122, police, fire, hospitals, blood donors (**Qatra**), pharmacies (**Mil Gayi**) and food
 NGOs. SOS works silently, even in disguise mode.
 
-- **Demo video:** [Watch on Google Drive](https://drive.google.com/drive/folders/1v2_ZiLg_yYvtuZ0PUZrJNR-QZrUo64an?usp=sharing)
+- **Demo video:** we ran into some issues with the video recording; the full demo video will be uploaded to
+  [this Google Drive folder](https://drive.google.com/drive/folders/1v2_ZiLg_yYvtuZ0PUZrJNR-QZrUo64an?usp=sharing) at the
+  earliest. Meanwhile, every feature can be tried live at https://pukaar.avezea.com (Judge Quick Access, no password).
 - **Website:** https://pukaar.avezea.com · **App (installable PWA):** https://pukaar.avezea.com/app
 - **Team AVEZEA:** Muhammad Ahsan · Uswa Minael
 
