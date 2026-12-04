@@ -13,9 +13,17 @@ NGOs. SOS works silently, even in disguise mode.
 
 ## Screenshots
 
-| Website | Talk to Hamdard | Responder dashboard | Command Centre |
-|---|---|---|---|
-| _docs/pitch/img/landing-ur-mobile.jpg_ | _(placeholder)_ | _(placeholder)_ | _(placeholder)_ |
+| Website | Citizen home | Talk to Hamdard |
+|---|---|---|
+| <img src="docs/screenshots/website-mobile.jpg" width="260" alt="Pukaar website: Ek pukaar, sab tak, with Talk to Hamdard and SOS"> | <img src="docs/screenshots/hamdard-home-mobile.jpg" width="260" alt="Citizen home: Talk to Hamdard, quick report tiles and SOS"> | <img src="docs/screenshots/hamdard-chat-mobile.jpg" width="260" alt="Hamdard conversation: what Hamdard understood (80 servings, safe until) and the location confirmation card"> |
+
+**Responder dashboard** (incident queue, live map, AI-assessed daily summary)
+
+<img src="docs/screenshots/dashboard-desktop.jpg" width="820" alt="Rescue 1122 responder dashboard with incident queue, map and today's summary">
+
+**Command Centre** (live counters, Command Advisor next-best actions, 1122 coverage-gap map)
+
+<img src="docs/screenshots/command-centre-desktop.jpg" width="820" alt="Command Centre with advisor cards and the Rescue 1122 coverage-gap layer">
 
 ## How Hamdard works (agents)
 
