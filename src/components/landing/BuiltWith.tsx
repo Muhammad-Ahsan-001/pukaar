@@ -5,7 +5,7 @@ import { Reveal, SectionHead } from './shared'
 
 const TECH: [LucideIcon, string, string, string][] = [
   [BrainCircuit, 'landing.builtOpenai', 'landing.builtOpenaiBody', '#7c3aed'],
-  [Database, 'landing.builtSupabase', 'landing.builtSupabaseBody', '#0f766e'],
+  [Database, 'landing.builtSupabase', 'landing.builtSupabaseBody', '#B44D20'],
   [BellRing, 'landing.builtFcm', 'landing.builtFcmBody', '#c2410c'],
   [MapIcon, 'landing.builtOsm', 'landing.builtOsmBody', '#15803d'],
   [Triangle, 'landing.builtVercel', 'landing.builtVercelBody', '#475569'],
@@ -20,12 +20,12 @@ export function BuiltWith() {
         <ul className="mt-10 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-5">
           {TECH.map(([Icon, name, body, color], i) => (
             <Reveal as="li" key={name} delay={i * 0.05} y={16}>
-              <div className="flex h-full items-start gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,.05),0_12px_28px_-18px_rgba(15,118,110,.3)] ring-1 ring-slate-200/80 lg:flex-col">
+              <div className="flex h-full items-start gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,.05),0_12px_28px_-18px_rgba(180,77,32,.3)] ring-1 ring-slate-200/80 lg:flex-col">
                 <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: color, boxShadow: `0 8px 18px -10px ${color}` }}>
                   <Icon className="size-5" />
                 </span>
                 <span className="min-w-0">
-                  <span className="font-latin block font-black leading-tight text-slate-800">{t(name)}</span>
+                  <span className="font-latin block font-black leading-tight text-ink">{t(name)}</span>
                   <span className="mt-1 block text-sm leading-snug text-slate-600">{t(body)}</span>
                 </span>
               </div>

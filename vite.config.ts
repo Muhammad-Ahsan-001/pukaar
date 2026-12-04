@@ -35,18 +35,20 @@ export default defineConfig({
         globIgnores: ['**/icons/maskable-*.png', '**/icons/maskable.svg', '**/icons/apple-touch-icon-*.png', '**/icons/icon-512.png'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
+      // the installable app is /app (docs/CONTRACT-PUKAAR.md §6.8); the website at / is outside the PWA scope.
+      // The service worker itself stays /sw.js at scope / (keeps FCM tokens valid; see DECISIONS).
       manifest: {
-        id: '/',
-        name: 'Awaaz — آواز',
-        short_name: 'Awaaz',
+        id: '/app/',
+        name: 'Pukaar — پکار',
+        short_name: 'Pukaar',
         description:
-          'Report a local problem by voice, photo or text. AI verifies it, pins it on a live map and alerts the right responders. آواز: اپنے علاقے کا مسئلہ بول کر، تصویر یا لکھ کر بتائیں۔',
-        start_url: '/map',
-        scope: '/',
+          'Pukaar: talk to Hamdard, its AI agent, by voice in Urdu or English. Report emergencies, food, water and health problems, request blood or find medicine; the right responders are alerted. پکار: بول کر بتائیں، مدد پہنچے۔',
+        start_url: '/app/',
+        scope: '/app/',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#0f766e',
-        background_color: '#f8fafc',
+        theme_color: '#D9622B',
+        background_color: '#FBF8F3',
         lang: 'ur',
         // dir: omitted on purpose — the manifest default is 'auto' (plugin typings only accept 'ltr' / 'rtl')
         categories: ['utilities', 'social', 'navigation'],
@@ -60,24 +62,24 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            // women's safety: long-press the app icon → SOS (listens quietly, alerts police on a threat)
+            // long-press the app icon → SOS (hold-to-send countdown, police alert, call buttons)
             name: 'SOS',
             short_name: 'SOS',
-            description: 'Emergency SOS: listen quietly and alert police if a threat is heard',
-            url: '/sos?trigger=shortcut',
+            description: 'Emergency SOS: alert police and share your live location',
+            url: '/app/sos?trigger=shortcut',
             icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
-            name: 'Report by voice',
-            short_name: 'Voice report',
-            description: 'Record a voice note about a problem near you',
-            url: '/report?mode=voice',
+            name: 'Talk to Hamdard',
+            short_name: 'Hamdard',
+            description: 'Tell Hamdard what happened, by voice',
+            url: '/app/hamdard?mode=voice',
             icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
             name: 'Live map',
             short_name: 'Map',
-            url: '/map',
+            url: '/app/map',
             icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
         ],

@@ -1,0 +1,38 @@
+/* Mil Gayi (owner W9): pharmacy pins on the live replies map + small motion. Light theme only; no red. */
+.mg-pin-wrap { background: transparent; border: 0; }
+.mg-pin { position: relative; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+.mg-pin-dot {
+  width: 30px; height: 30px; border-radius: 9999px; display: flex; align-items: center; justify-content: center;
+  border: 2.5px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .25);
+}
+.mg-pin-available .mg-pin-dot { background: var(--color-safe, #16A34A); }
+.mg-pin-alternative .mg-pin-dot { background: #D97706; }
+.mg-pin-pending .mg-pin-dot { background: #64748B; }
+.mg-pin-unavailable .mg-pin-dot { background: #CBD5E1; }
+.mg-pin-unavailable { opacity: .85; }
+.mg-pin-sel .mg-pin-dot { transform: scale(1.18); box-shadow: 0 0 0 4px rgb(13 148 136 / .35), 0 1px 4px rgb(0 0 0 / .25); }
+.mg-pin-label {
+  position: absolute; top: -26px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: #fff; color: #15803D; font: 700 13px/1 var(--font-sans, system-ui, sans-serif);
+  padding: 5px 8px; border-radius: 9999px; box-shadow: 0 1px 4px rgb(0 0 0 / .2); border: 1.5px solid var(--color-safe, #16A34A);
+}
+.mg-pin-wait::after {
+  content: ''; position: absolute; inset: -6px; border-radius: 9999px; border: 2px solid #94A3B8;
+  animation: mg-ping 1.6s ease-out infinite;
+}
+@keyframes mg-ping { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+
+/* searching dots + a soft "found it" highlight for a fresh reply */
+.mg-searching { display: inline-flex; gap: 4px; }
+.mg-searching span { width: 7px; height: 7px; border-radius: 9999px; background: currentColor; animation: mg-dot 1.2s ease-in-out infinite; }
+.mg-searching span:nth-child(2) { animation-delay: .15s; }
+.mg-searching span:nth-child(3) { animation-delay: .3s; }
+@keyframes mg-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.mg-fresh { animation: mg-fresh 1.6s ease-out 1; }
+@keyframes mg-fresh { from { box-shadow: 0 0 0 0 rgb(22 163 74 / .55); } to { box-shadow: 0 0 0 14px rgb(22 163 74 / 0); } }
+.mg-rec-ring { animation: mg-rec 1.4s ease-out infinite; }
+@keyframes mg-rec { from { box-shadow: 0 0 0 0 rgb(13 148 136 / .5); } to { box-shadow: 0 0 0 22px rgb(13 148 136 / 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-pin-wait::after, .mg-searching span, .mg-fresh, .mg-rec-ring { animation: none; }
+}

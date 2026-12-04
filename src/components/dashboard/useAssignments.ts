@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../../lib/api'
+import { ApiError } from '../../lib/api'
+import { assignmentAction } from '../../lib/api/dashboard'
+import type { AssignmentActionRequest, AssignmentStatus, ReportStatus } from '../../lib/contract'
 import { supabase } from '../../lib/supabase'
-import type { AssignmentActionKind, DashAssignment } from './types'
+import type { AssignmentActionKind, DashAssignment, DeclineReason } from './types'
 
 export type LiveState = 'connecting' | 'live' | 'offline'
 
@@ -122,8 +124,11 @@ export function useAssignments(orgId: string | null, onNew: (fresh: DashAssignme
     }
   }, [scheduleRefetch])
 
-  /** Claim / start / resolve with an optimistic update; rolled back if the server refuses. */
-  const act = useCallback(async (row: DashAssignment, action: AssignmentActionKind): Promise<ActionResult> => {
+  /**
+   * Acknowledge / decline / claim / start / resolve with an optimistic update; rolled back if the server refuses.
+   * `ack` falls back to `claim` on a server that does not know `ack` yet (claim also acknowledges, §8.2).
+   */
+  const act = useCallback(async (row: DashAssignment, action: AssignmentActionKind, reason?: DeclineReason): Promise<ActionResult> => {
     const id = row.assignment_id
     if (pendingRef.current.has(id)) return { ok: true }
     pendingRef.current.add(id)
@@ -131,19 +136,41 @@ export function useAssignments(orgId: string | null, onNew: (fresh: DashAssignme
 
     const now = new Date().toISOString()
     const patch: Partial<DashAssignment> =
-      action === 'claim'
-        ? { status: 'claimed', claimed_at: row.claimed_at ?? now }
-        : action === 'start'
-          ? {
-              status: 'in_progress', in_progress_at: now, claimed_at: row.claimed_at ?? now,
-              cluster_status: row.cluster_status === 'resolved' ? 'resolved' : 'in_progress',
-            }
-          : { status: 'resolved', resolved_at: now, claimed_at: row.claimed_at ?? now, cluster_status: 'resolved' }
+      action === 'ack' || action === 'claim'
+        ? {
+            status: row.status === 'alerted' ? 'claimed' : row.status,
+            claimed_at: row.claimed_at ?? now,
+            acknowledged_at: row.acknowledged_at ?? now,
+          }
+        : action === 'decline'
+          ? { declined_at: now, decline_reason: reason ?? 'other' }
+          : action === 'start'
+            ? {
+                status: 'in_progress', in_progress_at: now, claimed_at: row.claimed_at ?? now,
+                acknowledged_at: row.acknowledged_at ?? now,
+                cluster_status: row.cluster_status === 'resolved' ? 'resolved' : 'in_progress',
+              }
+            : {
+                status: 'resolved', resolved_at: now, claimed_at: row.claimed_at ?? now,
+                acknowledged_at: row.acknowledged_at ?? now, cluster_status: 'resolved',
+              }
     setOverrides((o) => ({ ...o, [id]: patch }))
 
+    const req: AssignmentActionRequest = action === 'decline'
+      ? { action: 'decline', assignment_id: id, reason: reason ?? 'other' }
+      : { action, assignment_id: id }
     let result: ActionResult
     try {
-      const res = await api.assignmentAction(id, action)
+      let res: { status?: AssignmentStatus; cluster_status?: ReportStatus }
+      try {
+        res = await assignmentAction(req)
+      } catch (e) {
+        if (action === 'ack' && e instanceof ApiError && e.status === 400) {
+          res = await assignmentAction({ action: 'claim', assignment_id: id })
+        } else {
+          throw e
+        }
+      }
       setRows((rs) => rs.map((r) => (r.assignment_id === id
         ? { ...r, ...patch, status: res.status ?? patch.status ?? r.status, cluster_status: res.cluster_status ?? patch.cluster_status ?? r.cluster_status }
         : r)))

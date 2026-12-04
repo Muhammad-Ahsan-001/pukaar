@@ -1,0 +1,48 @@
+/* Location-mode map layers (owner W2). Transform/opacity animations only; off on cheap phones and reduced motion. */
+
+/* Draggable "Demo location" report pin */
+.pk-demopin { position: relative; width: 44px; height: 56px; cursor: grab; touch-action: none; }
+.pk-demopin:active { cursor: grabbing; }
+.pk-demopin-head {
+  position: absolute; left: 4px; top: 0; width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-brand-600, #d9622b); border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
+}
+.pk-demopin-head svg { transform: rotate(45deg); }
+.pk-demopin-dot {
+  position: absolute; left: 17px; bottom: 7px; width: 10px; height: 10px; border-radius: 9999px;
+  background: rgb(0 0 0 / 0.25);
+}
+.pk-demopin-ring {
+  position: absolute; left: 7px; bottom: -3px; width: 30px; height: 30px; border-radius: 9999px;
+  border: 3px solid var(--color-brand-500, #e0713c); opacity: 0;
+  animation: pk-demopin-ring 2.2s ease-out infinite; will-change: transform, opacity;
+}
+@keyframes pk-demopin-ring {
+  0% { transform: scale(0.4); opacity: 0.8; }
+  80%, 100% { transform: scale(1.5); opacity: 0; }
+}
+.pk-demopin-label {
+  position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  padding: 3px 10px; border-radius: 9999px; background: #fff; color: var(--color-ink, #1f2937);
+  font-size: 13px; font-weight: 700; line-height: 1.5; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  border: 1px solid var(--color-brand-200, #f6d0b5);
+}
+.pk-demopin-label[dir='rtl'] { line-height: 2; font-size: 14px; padding: 0 12px; }
+.pk-demopin-label b { color: var(--color-brand-700, #b44d20); }
+
+/* Demo responder units (my-location mode) */
+.pk-unit {
+  width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  background: #fff; color: var(--c, #475569); border: 2.5px solid var(--c, #475569);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.22);
+}
+.pk-unit.pk-unit-temp { border-style: dashed; }
+
+.awaaz-lite .pk-demopin-ring { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pk-demopin-ring { animation: none; display: none; }
+}

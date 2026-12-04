@@ -28,7 +28,7 @@ export function LocationPicker({
         <InvalidateOnResize />
         <FlyTo to={value} zoom={zoom} />
         {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} icon={userDotIcon} interactive={false} />}
-        {radiusM ? <Circle center={[value.lat, value.lng]} radius={radiusM} pathOptions={{ color: '#0f766e', weight: 2, fillOpacity: 0.12 }} /> : null}
+        {radiusM ? <Circle center={[value.lat, value.lng]} radius={radiusM} pathOptions={{ color: '#D9622B', weight: 2, fillOpacity: 0.12 }} /> : null}
         <Marker position={[value.lat, value.lng]} icon={pickIcon} draggable eventHandlers={handlers} />
       </BaseMap>
     </div>

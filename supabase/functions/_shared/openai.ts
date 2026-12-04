@@ -1,24 +1,50 @@
 // Low-level OpenAI REST wrappers (Responses, transcriptions, embeddings, speech).
 // Every call: hard timeout via AbortController (covers retry + body read), one retry on 429/5xx/network
 // errors honouring Retry-After (capped at 3 s), store:false, and error messages that never contain the key.
-// Higher-level task logic (prompts, schemas, model fallback) lives in ./ai.ts — import that, not this.
+// Higher-level task logic (prompts, schemas, model fallback) lives in ./aiCore.ts (withFallback, structured) and ./ai.ts.
 
 import { OPENAI_BASE, REASONING_EFFORT } from './models.ts'
+
+/**
+ * Quota / billing errors (docs/CONTRACT-PUKAAR.md §7.3): fatal — no retry, no fallback model. They surface as
+ * AiError('ai_quota') -> HTTP 503 {code: 'ai_quota'} with a friendly bilingual message.
+ */
+export const QUOTA_ERROR_CODES: ReadonlySet<string> = new Set([
+  'insufficient_quota',
+  'billing_hard_limit_reached',
+  'credit_balance_exhausted',
+  'organization_spend_limit_exceeded',
+  'project_spend_limit_exceeded',
+  'api_key_spend_limit_exceeded',
+  'organization_usage_limit_exceeded',
+])
+
+/** True when an OpenAI error body's `type` / `code` means "out of credits / over the spend limit". */
+export function isQuotaCode(type: string | null | undefined, code: string | null | undefined): boolean {
+  return type === 'insufficient_quota' || (code != null && QUOTA_ERROR_CODES.has(code))
+}
 
 export class OpenAIError extends Error {
   /** HTTP status, or 0 for network / timeout / client-side errors */
   status: number
-  /** OpenAI error code (e.g. 'insufficient_quota') or a local code: 'no_key' | 'timeout' | 'network' | 'bad_json' | 'incomplete' | 'refusal' | 'empty' */
+  /** OpenAI error code (e.g. 'insufficient_quota'; falls back to the error type) or a local code: 'no_key' | 'timeout' | 'network' | 'bad_json' | 'incomplete' | 'refusal' | 'empty' */
   code?: string
-  constructor(message: string, status = 0, code?: string) {
+  /** OpenAI error `type` as returned (e.g. 'insufficient_quota', 'invalid_request_error') */
+  type?: string
+  constructor(message: string, status = 0, code?: string, type?: string) {
     super(message)
     this.name = 'OpenAIError'
     this.status = status
     this.code = code
+    this.type = type
   }
-  /** Errors where retrying with another OpenAI model cannot help (missing / invalid key). */
+  /** Out of credits / over a spend limit (never retried, never sent to a fallback model). */
+  get quota(): boolean {
+    return isQuotaCode(this.type, this.code)
+  }
+  /** Errors where retrying with another OpenAI model cannot help (missing / invalid key, quota / billing). */
   get fatal(): boolean {
-    return this.code === 'no_key' || this.status === 401
+    return this.code === 'no_key' || this.status === 401 || this.quota
   }
 }
 
@@ -39,7 +65,7 @@ function apiKey(): string {
 
 /** Remove anything that looks like a key from text we put into errors / logs. */
 function scrub(s: string): string {
-  return s.replace(/sk-[A-Za-z0-9_\-*]{4,}/g, 'sk-***').replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer ***')
+  return s.replace(/sk-[A-Za-z0-9_*-]{4,}/g, 'sk-***').replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer ***')
 }
 
 function retryDelayMs(res: Response): number {
@@ -73,19 +99,21 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 async function errorFrom(res: Response, label: string): Promise<OpenAIError> {
   let message = res.statusText || 'request failed'
   let code: string | undefined
+  let type: string | undefined
   try {
     const body = await res.text()
     try {
-      const j = JSON.parse(body) as { error?: { message?: string; code?: string; type?: string } }
+      const j = JSON.parse(body) as { error?: { message?: string; code?: string | null; type?: string | null } }
       if (j.error?.message) message = j.error.message
-      code = j.error?.code ?? j.error?.type ?? undefined
+      type = j.error?.type ?? undefined
+      code = j.error?.code ?? type
     } catch {
       if (body) message = body.slice(0, 300)
     }
   } catch {
     // body unreadable — keep statusText
   }
-  return new OpenAIError(`openai ${label} ${res.status}: ${scrub(message)}`, res.status, code ?? undefined)
+  return new OpenAIError(`openai ${label} ${res.status}: ${scrub(message)}`, res.status, code, type)
 }
 
 /**
@@ -128,7 +156,8 @@ async function call<T>(
         }
       }
       const err = await errorFrom(res, label)
-      const retryable = (res.status === 429 && err.code !== 'insufficient_quota' && err.code !== 'billing_hard_limit_reached') || res.status >= 500
+      // transient 429 (rate_limit_exceeded / slow_down) and 5xx (server_is_overloaded) retry once; quota never does
+      const retryable = !err.quota && (res.status === 429 || res.status >= 500)
       if (attempt === 0 && retryable) {
         const wait = retryDelayMs(res)
         // only retry if there is a realistic chance of finishing inside the budget

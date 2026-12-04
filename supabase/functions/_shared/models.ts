@@ -1,60 +1,50 @@
-// THE single place for every AI model ID (checked against OpenAI + Gemini docs on 2026-11-11;
-// research notes: docs/research/openai.md, docs/research/gemini.md).
-//
-// Policy (user decision): OpenAI (paid) runs EVERY task. Each task has an OpenAI `primary` and an OpenAI
-// `fallback` that is tried automatically when the primary fails (timeout / 429 / 5xx / bad output).
-// `gemini` lists the Gemini fallback model for each task — documented only, NOT wired yet
-// (search for GEMINI_FALLBACK_HOOK in ai.ts; the user will ask for it to be enabled at the very end).
+// THE single place for every AI model ID (docs/CONTRACT-PUKAAR.md §7). OpenAI is the only AI provider.
+// Each task has an OpenAI `primary` and an OpenAI `fallback` tried automatically when the primary fails
+// (timeout / transient 429 / 5xx / bad output). Quota and billing errors are fatal: no fallback (aiCore.ts).
+// The browser never contains a model ID: the Realtime model reaches it only as RealtimeSessionResponse.model.
+// Scripts (scripts/gen-voice-prompts.mjs, scripts/seed.mjs) copy IDs from MODEL_ROLES — keep them in sync.
 
 export const OPENAI_BASE = 'https://api.openai.com/v1'
-export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta'
 
-export const MODELS = {
-  /** Voice notes (Urdu / Punjabi / English) -> text. POST /audio/transcriptions */
-  stt: {
-    primary: 'gpt-transcribe',            // current recommended STT, multi-language hints (languages[])
-    fallback: 'gpt-4o-transcribe',        // deprecated (shutdown 2027-02-26) but still served; single `language`
-    gemini: 'gemini-3.8-flash',           // audio understanding via generateContent (gemini-3.5-transcribe lacks ur-PK)
-  },
-  /** Report extraction -> strict JSON (category, urgency, bilingual summary, location hints, spam flag). POST /responses */
-  extract: {
-    primary: 'gpt-6-luna',                // most efficient GPT-6, structured outputs; reasoning.effort "low"
-    fallback: 'gpt-6.1-terra',
-    gemini: 'gemini-3.8-flash',
-  },
-  /** Photo check: does the photo match the claim, severity, food type + servings. POST /responses with input_image */
-  vision: {
-    primary: 'gpt-6.1-terra',             // visual-reasoning tuned GPT-6.1
-    fallback: 'gpt-6-luna',
-    gemini: 'gemini-3.8-flash',
-  },
-  /** Duplicate matching embeddings of the canonical English summary. POST /embeddings (dimensions: 1536) */
-  embed: {
-    primary: 'text-embedding-3-large',    // best multilingual OpenAI embedding; shortened to 1536 dims for HNSW
-    fallback: 'text-embedding-3-large',   // same model on retry: vectors from different models are not comparable
-    gemini: 'gemini-embedding-001',       // outputDimensionality 1536 (stored with embedding_model, never mixed)
-    dimensions: 1536,
-  },
-  /** Gray-zone "same incident?" adjudication + verification confidence score. POST /responses */
-  reason: {
-    primary: 'gpt-6-luna',
-    fallback: 'gpt-6.1-terra',
-    gemini: 'gemini-3.8-flash',
-  },
-  /** Area digest + daily responder summary (bilingual). POST /responses */
-  digest: {
-    primary: 'gpt-6-luna',
-    fallback: 'gpt-6.1-terra',
-    gemini: 'gemini-3.5-flash-lite',
-  },
-  /** Read summaries / alerts aloud. POST /audio/speech */
-  tts: {
-    primary: 'gpt-4o-mini-tts',           // only REST TTS model left; deprecated, shutdown 2027-01-06; supports Urdu + instructions
-    fallback: 'tts-1',
-    gemini: null,                         // no Gemini TTS fallback (preview TTS models shut down 2026-11-17)
-    voice: 'marin',
-  },
+export const MODEL_ROLES = {
+  realtime: 'gpt-realtime-2.1',            // speech-to-speech over WebRTC (GA)
+  realtime_mini: 'gpt-realtime-2.1-mini',  // mint fallback only
+  transcribe: 'gpt-transcribe',            // voice notes + Realtime input transcription, languages ['ur','en']
+  transcribe_fallback: 'gpt-4o-transcribe',// single language 'ur'
+  fast: 'gpt-6-luna',                      // classification / extraction / intake slots, effort 'none'
+  fast_fallback: 'gpt-6.1-terra',
+  reason: 'gpt-6.2-sol',                   // conversation reasoning (turn/text Hamdard, advisor), effort 'low' (rejects 'none')
+  reason_fallback: 'gpt-6.1-terra',
+  vision: 'gpt-6.1-terra',                 // food photo, prescription, claim check; detail 'auto'
+  vision_fallback: 'gpt-6-luna',
+  embedding: 'text-embedding-3-large',     // dimensions 1536; never mix models in one column
+  embedding_dims: 1536,
+  tts: 'gpt-4o-mini-tts-2025-12-15',       // turn-mode replies; Urdu instructions
+  tts_fallback: 'tts-1',
+  default_voice: 'marin',
+  tts_fallback_voice: 'alloy',
 } as const
 
-/** Reasoning effort for GPT-6 Responses calls (never send temperature with effort != "none"). */
+/** Voices offered by the Hamdard voice picker (profiles.hamdard_voice check constraint mirrors this list). */
+export const REALTIME_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'] as const
+export const REALTIME_TRANSCRIBE_LANGUAGES = ['ur', 'en'] as const
+
+// task -> {primary, fallback}; there is deliberately NO `reason` key here (old callers must fail to compile)
+export const MODELS = {
+  stt:          { primary: MODEL_ROLES.transcribe, fallback: MODEL_ROLES.transcribe_fallback },
+  fast:         { primary: MODEL_ROLES.fast,       fallback: MODEL_ROLES.fast_fallback },
+  extract:      { primary: MODEL_ROLES.fast,       fallback: MODEL_ROLES.fast_fallback },
+  verify:       { primary: MODEL_ROLES.fast,       fallback: MODEL_ROLES.fast_fallback },   // was MODELS.reason
+  conversation: { primary: MODEL_ROLES.reason,     fallback: MODEL_ROLES.reason_fallback },
+  vision:       { primary: MODEL_ROLES.vision,     fallback: MODEL_ROLES.vision_fallback },
+  digest:       { primary: MODEL_ROLES.fast,       fallback: MODEL_ROLES.fast_fallback },
+  embed:        { primary: MODEL_ROLES.embedding,  fallback: MODEL_ROLES.embedding, dimensions: MODEL_ROLES.embedding_dims },
+  tts:          { primary: MODEL_ROLES.tts,        fallback: MODEL_ROLES.tts_fallback, voice: MODEL_ROLES.default_voice, fallbackVoice: MODEL_ROLES.tts_fallback_voice },
+  realtime:     { primary: MODEL_ROLES.realtime,   fallback: MODEL_ROLES.realtime_mini },
+} as const
+
+/** Reasoning effort per task for GPT-6 Responses calls (never send temperature / top_p). */
+export const EFFORT = { fast: 'none', extract: 'low', verify: 'low', conversation: 'low', digest: 'low', vision: 'low', realtime: 'low' } as const
+
+/** Legacy default used by openai.ts when a caller passes no effort. */
 export const REASONING_EFFORT = 'low' as const

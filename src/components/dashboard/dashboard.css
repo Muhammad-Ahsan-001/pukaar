@@ -6,14 +6,14 @@
   contain-intrinsic-size: auto 200px;
 }
 
-/* Newly arrived alert: red glow that breathes a few times, then stays as a solid ring. */
+/* Newly arrived alert: warm accent glow that breathes a few times, then stays as a solid ring (red stays with urgency). */
 @keyframes awaaz-dash-glow {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.9); }
-  50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.25); }
+  0%, 100% { box-shadow: 0 0 0 3px rgba(217, 98, 43, 0.9); }
+  50% { box-shadow: 0 0 0 7px rgba(217, 98, 43, 0.25); }
 }
 .awaaz-dash-new {
   animation: awaaz-dash-glow 1.1s ease-in-out 5;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.9);
+  box-shadow: 0 0 0 3px rgba(217, 98, 43, 0.9);
 }
 
 @keyframes awaaz-dash-blink {

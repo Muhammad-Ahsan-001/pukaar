@@ -1,39 +1,51 @@
-// Step 3 — mock SMS verification. No SMS is ever sent: a realistic notification slides down with a random
-// 4-digit code; tapping it types the code into the boxes and verifies. Then we sign in anonymously (if needed)
-// and keep the phone on the profile (best effort; complete_onboarding saves it for sure).
+// Step 3 — mock SMS verification through the phone-session Edge Function (DEMO ONLY: no SMS is sent).
+// The server issues a 4-digit code and returns it; a realistic notification slides down and the code types itself
+// into the boxes (or tap it, or type it). The server checks the code and returns a magic-link token for the account of
+// this number: the SAME number always opens the SAME account. A guest's earlier reports are merged into it.
+// Owner: W1.
 import clsx from 'clsx'
 import { ArrowUp, CircleCheck, Loader2, MessageSquareText, Pencil, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
+import { phoneSession } from '../../lib/api/auth'
 import { useI18n } from '../../lib/i18n'
-import { supabase } from '../../lib/supabase'
 import { playPrompt, stopVoice } from '../../lib/voice/player'
+import { friendlyError } from '../auth/errors'
 import { ErrorBanner } from '../auth/parts'
-import { formatE164, randomCode, toE164 } from './progress'
+import { formatE164, toE164 } from './progress'
 import { StepHeading, SubtleLink } from './Shell'
 
 const SMS_DELAY_MS = 1200
+const AUTO_FILL_MS = 2200
 const FILL_STEP_MS = 170
 
-type Status = 'waiting' | 'filling' | 'verifying' | 'ok' | 'wrong'
+type Status = 'sending' | 'waiting' | 'filling' | 'verifying' | 'ok' | 'wrong' | 'failed'
+
+export interface SmsVerified { uid: string; isNew: boolean }
 
 export function SmsStep({ phone, onVerified, onChangeNumber }: {
   phone: string
-  onVerified: () => void
+  onVerified: (r: SmsVerified) => void
   onChangeNumber: () => void
 }) {
   const { t, lang } = useI18n()
-  const { session, signInAnonymously } = useAuth()
-  const [code, setCode] = useState(randomCode)
+  const { isAnonymous, signInWithTokenHash, profile } = useAuth()
+  const [challenge, setChallenge] = useState<{ id: string; code: string } | null>(null)
+  const [round, setRound] = useState(0)
   const [entered, setEntered] = useState('')
   const [sms, setSms] = useState<'hidden' | 'shown' | 'leaving'>('hidden')
-  const [status, setStatus] = useState<Status>('waiting')
+  const [status, setStatus] = useState<Status>('sending')
   const [shake, setShake] = useState(0)
   const [error, setError] = useState<unknown>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const alive = useRef(true)
-  const hasSession = Boolean(session)
+  const typedByUser = useRef(false)
+  const profileRef = useRef(profile)
+  const statusRef = useRef<Status>('sending')
+  useEffect(() => { profileRef.current = profile }, [profile])
+  useEffect(() => { statusRef.current = status }, [status])
+  const e164 = toE164(phone)
 
   const later = useCallback((fn: () => void, ms: number) => {
     timers.current.push(setTimeout(fn, ms))
@@ -45,65 +57,97 @@ export function SmsStep({ phone, onVerified, onChangeNumber }: {
     return () => { alive.current = false; clearTimers() }
   }, [clearTimers])
 
-  // the "SMS" arrives ~1.2 s after the step opens (and after every resend)
+  // ask the server for a code (on open and on every resend)
   useEffect(() => {
+    if (!e164) return
+    let live = true
+    setStatus('sending')
+    setChallenge(null)
+    setEntered('')
     setSms('hidden')
-    const id = setTimeout(() => {
-      setSms('shown')
-      try { navigator.vibrate?.([70, 50, 70]) } catch { /* unsupported */ }
-    }, SMS_DELAY_MS)
-    return () => clearTimeout(id)
-  }, [code])
+    setError(null)
+    typedByUser.current = false
+    phoneSession({ action: 'start', phone: e164 }).then((r) => {
+      if (!live || r.action !== 'start') return
+      setChallenge({ id: r.challenge_id, code: r.code })
+      setStatus('waiting')
+    }, (e: unknown) => {
+      if (!live) return
+      setError(e)
+      setStatus('failed')
+      void playPrompt('tryAgain', lang)
+    })
+    return () => { live = false }
+  }, [e164, round, lang])
 
   const verify = useCallback(async (value: string) => {
-    if (value !== code) {
-      setStatus('wrong')
-      setShake((n) => n + 1)
-      try { navigator.vibrate?.([40, 60, 40]) } catch { /* unsupported */ }
-      void playPrompt('codeWrong', lang)
-      later(() => { if (alive.current) { setEntered(''); setStatus('waiting') } }, 700)
-      return
-    }
+    if (!challenge) return
     setStatus('verifying')
     setError(null)
     try {
-      if (!hasSession) await signInAnonymously()
-      // best effort: keep the number even if the user stops before the profile step
-      const e164 = toE164(phone)
-      const { data } = await supabase.auth.getSession()
-      const uid = data.session?.user.id
-      if (uid && e164) void supabase.from('profiles').update({ phone: e164 }).eq('id', uid).then(() => undefined, () => undefined)
+      const r = await phoneSession({ action: 'verify', challenge_id: challenge.id, code: value, merge_anonymous: isAnonymous })
+      if (r.action !== 'verify') throw new Error('bad_response')
+      const uid = await signInWithTokenHash(r.token_hash, r.type)
+      // wait (≤ 5 s) until this account's own profile is loaded, so the next step sees the right person
+      const t0 = Date.now()
+      while (profileRef.current?.id !== uid && Date.now() - t0 < 5000) await new Promise((res) => setTimeout(res, 100))
       if (!alive.current) return
       setStatus('ok')
       stopVoice()
       try { navigator.vibrate?.(40) } catch { /* unsupported */ }
-      later(() => { if (alive.current) onVerified() }, 800)
+      later(() => { if (alive.current) onVerified({ uid, isNew: r.is_new }) }, 700)
     } catch (e) {
       if (!alive.current) return
+      const key = friendlyError(e).key
+      if (key === 'auth.err_code') {
+        setStatus('wrong')
+        setShake((n) => n + 1)
+        try { navigator.vibrate?.([40, 60, 40]) } catch { /* unsupported */ }
+        void playPrompt('codeWrong', lang)
+        later(() => { if (alive.current) { setEntered(''); setStatus('waiting') } }, 700)
+        return
+      }
       setError(e)
-      setStatus('waiting')
       setEntered('')
+      setStatus(key === 'auth.err_codeExpired' ? 'failed' : 'waiting')
       void playPrompt('tryAgain', lang)
     }
-  }, [code, hasSession, signInAnonymously, phone, lang, later, onVerified])
+  }, [challenge, isAnonymous, signInWithTokenHash, lang, later, onVerified])
 
-  // tap on the notification: it slides away and the digits drop into the boxes one by one
-  function fillFromSms() {
-    if (status === 'verifying' || status === 'ok' || status === 'filling') return
+  // the notification slides down the code into the boxes one digit at a time, then verifies
+  const fillFromSms = useCallback(() => {
+    if (!challenge) return
+    const s = statusRef.current
+    if (s !== 'waiting' && s !== 'wrong') return
     clearTimers()
     stopVoice()
     setSms('leaving')
     later(() => { if (alive.current) setSms((v) => (v === 'leaving' ? 'hidden' : v)) }, 450) // reduced motion: no animationend
     setStatus('filling')
+    statusRef.current = 'filling'
     setEntered('')
+    const code = challenge.code
     code.split('').forEach((_, i) => {
       later(() => { if (alive.current) setEntered(code.slice(0, i + 1)) }, 260 + i * FILL_STEP_MS)
     })
     later(() => { if (alive.current) void verify(code) }, 260 + code.length * FILL_STEP_MS + 150)
-  }
+  }, [challenge, clearTimers, later, verify])
+
+  // the "SMS" arrives ~1.2 s after the code is issued, and pastes itself ~2 s later unless the user is typing
+  useEffect(() => {
+    if (!challenge) return
+    const show = setTimeout(() => {
+      setSms('shown')
+      try { navigator.vibrate?.([70, 50, 70]) } catch { /* unsupported */ }
+    }, SMS_DELAY_MS)
+    const auto = setTimeout(() => { if (!typedByUser.current) fillFromSms() }, SMS_DELAY_MS + AUTO_FILL_MS)
+    return () => { clearTimeout(show); clearTimeout(auto) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per issued code
+  }, [challenge])
 
   function onType(v: string) {
-    if (status === 'verifying' || status === 'ok' || status === 'filling') return
+    if (status !== 'waiting' && status !== 'wrong') return
+    typedByUser.current = true
     const digits = v.replace(/\D/g, '').slice(0, 4)
     setEntered(digits)
     if (status === 'wrong') setStatus('waiting')
@@ -112,24 +156,21 @@ export function SmsStep({ phone, onVerified, onChangeNumber }: {
 
   function resend() {
     clearTimers()
-    setEntered('')
-    setStatus('waiting')
-    setError(null)
-    setCode(randomCode())
+    setRound((n) => n + 1)
   }
 
-  const busy = status === 'verifying' || status === 'filling' || status === 'ok'
+  const busy = status === 'verifying' || status === 'filling' || status === 'ok' || status === 'sending'
 
   return (
     <div className="flex flex-1 flex-col gap-5">
       {/* the fake heads-up notification */}
-      {sms !== 'hidden' && (
+      {sms !== 'hidden' && challenge && (
         <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           <button
             type="button"
             onClick={fillFromSms}
             onAnimationEnd={() => { if (sms === 'leaving') setSms('hidden') }}
-            aria-label={t('onboarding.smsAria', { code })}
+            aria-label={t('onboarding.smsAria', { code: challenge.code })}
             className={clsx(
               'w-full max-w-md overflow-hidden rounded-3xl bg-white text-start shadow-2xl ring-1 ring-black/10',
               sms === 'shown' ? 'onb-sms-in pointer-events-auto' : 'onb-sms-out pointer-events-none',
@@ -145,14 +186,14 @@ export function SmsStep({ phone, onVerified, onChangeNumber }: {
                 {t('onboarding.smsNow')}
               </span>
               <span className="mt-1.5 flex items-start gap-3">
-                <span className="font-latin inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-lg font-black text-white">A</span>
+                <span className="font-latin inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-lg font-black text-white">P</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-latin block text-base font-bold text-ink" dir="ltr">{t('onboarding.smsSender')}</span>
                   <span className="block text-base text-slate-700">
-                    {t('onboarding.smsBody', { code })}
+                    {t('onboarding.smsBody', { code: challenge.code })}
                   </span>
                 </span>
-                <span dir="ltr" className="font-latin shrink-0 self-center rounded-xl bg-brand-50 px-2.5 py-1 text-2xl font-black tracking-widest text-brand-900">{code}</span>
+                <span dir="ltr" className="font-latin shrink-0 self-center rounded-xl bg-brand-50 px-2.5 py-1 text-2xl font-black tracking-widest text-brand-900">{challenge.code}</span>
               </span>
             </span>
             <span className="block bg-amber-100 px-3 py-1.5 text-center text-xs font-bold text-amber-900">
@@ -194,17 +235,21 @@ export function SmsStep({ phone, onVerified, onChangeNumber }: {
           autoComplete="one-time-code"
           pattern="[0-9]*"
           maxLength={4}
-          disabled={busy}
+          disabled={busy || status === 'failed'}
           aria-label={t('onboarding.codeAria')}
           dir="ltr"
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
       </div>
 
-      <div className="flex min-h-14 items-center justify-center" aria-live="polite">
-        {status === 'verifying' || status === 'filling' ? (
+      <div className="flex min-h-14 items-center justify-center text-center" aria-live="polite">
+        {status === 'sending' ? (
+          <span className="inline-flex items-center gap-2 text-base text-slate-600">
+            <Loader2 className="size-5 animate-spin" /> {t('onboarding.smsSending')}
+          </span>
+        ) : status === 'verifying' || status === 'filling' ? (
           <span className="inline-flex items-center gap-2 text-lg font-bold text-brand-700">
-            <Loader2 className="size-6 animate-spin" /> {t('onboarding.verifying')}
+            <Loader2 className="size-6 animate-spin" /> {status === 'verifying' ? t('onboarding.signingIn') : t('onboarding.verifying')}
           </span>
         ) : status === 'ok' ? (
           <span className="onb-tick inline-flex items-center gap-2 text-lg font-bold text-green-700">
@@ -212,9 +257,11 @@ export function SmsStep({ phone, onVerified, onChangeNumber }: {
           </span>
         ) : status === 'wrong' ? (
           <span role="alert" className="text-base font-semibold text-red-700">{t('onboarding.codeWrong')}</span>
+        ) : status === 'failed' ? (
+          <span className="text-base font-semibold text-amber-800">{t('onboarding.smsFailed')}</span>
         ) : sms === 'shown' ? (
           <span className="inline-flex items-center gap-2 text-lg font-bold text-brand-800">
-            <ArrowUp className="size-7 animate-bounce" /> {t('onboarding.smsTapHint')}
+            <ArrowUp className="size-7 animate-bounce" /> {t('onboarding.smsAuto')}
           </span>
         ) : (
           <span className="inline-flex items-center gap-2 text-base text-slate-500">
@@ -223,7 +270,7 @@ export function SmsStep({ phone, onVerified, onChangeNumber }: {
         )}
       </div>
 
-      <ErrorBanner error={error} onDismiss={() => setError(null)} />
+      <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={status === 'failed' ? resend : undefined} />
 
       <div className="mt-auto flex flex-wrap items-center justify-center gap-1 pt-2">
         <SubtleLink icon={RotateCcw} onClick={resend}>{t('onboarding.resend')}</SubtleLink>

@@ -1,7 +1,10 @@
+// /app/org/register — register an organisation (docs/CONTRACT-PUKAAR.md §6.1, §11 W1). Owner: W1.
+// Responders may register hospital / blood bank / pharmacy too; blood banks and pharmacies need no report category
+// (their requests come from Qatra / Mil Gayi). After sending → the pending-approval screen (/org/pending).
 import clsx from 'clsx'
 import { BadgeCheck, Building2, Check, Hourglass, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, Phone, Plus, Send } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ORG_TYPE_META, orgTypesFor } from '../components/auth/meta'
 import { ErrorBanner, SectionTitle, TextField } from '../components/auth/parts'
 import { ServiceAreaPicker, type LatLng } from '../components/auth/ServiceAreaPicker'
@@ -14,6 +17,8 @@ import { useI18n } from '../lib/i18n'
 import { CATEGORIES, type Category, type Organization, type OrgType } from '../lib/types'
 
 const isApproved = (o: Organization) => o.approved !== false
+/** org types that serve a module, not report categories */
+const MODULE_ONLY = new Set<OrgType>(['blood_bank', 'pharmacy'])
 
 function OrgCard({ o }: { o: Organization }) {
   const { t } = useI18n()
@@ -54,10 +59,11 @@ export default function OrgRegister() {
   const { t, lang } = useI18n()
   const { role, orgs, refreshProfile } = useAuth()
   const nav = useNavigate()
+  const [params] = useSearchParams()
   const types = orgTypesFor(role)
 
   // null = automatic: show the list when the user already has organisations, otherwise the form
-  const [mode, setMode] = useState<'form' | 'list' | null>(null)
+  const [mode, setMode] = useState<'form' | 'list' | null>(params.get('new') === '1' ? 'form' : null)
   const view = mode ?? (orgs.length ? 'list' : 'form')
 
   const [name, setName] = useState('')
@@ -93,7 +99,7 @@ export default function OrgRegister() {
     setError(null)
     const missing = name.trim().length < 2 ? 'auth.needOrgName'
       : !orgType ? 'auth.needOrgType'
-      : cats.length === 0 ? 'auth.needCategory'
+      : cats.length === 0 && !(orgType && MODULE_ONLY.has(orgType)) ? 'auth.needCategory'
       : !center ? 'auth.needCenter'
       : null
     if (missing || !orgType || !center) { setError(missing); return }
@@ -106,8 +112,8 @@ export default function OrgRegister() {
       await refreshProfile()
       setName('')
       setPhone('')
-      setMode('list')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      // a new organisation waits for an admin: the calm pending screen polls and moves on once approved
+      nav(orgs.some(isApproved) ? '/dashboard' : '/org/pending', { replace: true })
     } catch (err) {
       setError(err)
     } finally {
@@ -117,7 +123,7 @@ export default function OrgRegister() {
 
   if (!role) {
     return (
-      <div className="min-h-full bg-slate-50">
+      <div className="min-h-full bg-bg">
         <AppHeader />
         <div className="flex justify-center py-16 text-brand-700"><Spinner className="size-10" /></div>
       </div>
@@ -126,7 +132,7 @@ export default function OrgRegister() {
 
   if (view === 'list') {
     return (
-      <div className="min-h-full bg-slate-50">
+      <div className="min-h-full bg-bg">
         <AppHeader />
         <main className="mx-auto max-w-xl space-y-4 px-4 py-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
           <section className={clsx('flex flex-col items-center rounded-3xl p-5 text-center', anyPending ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-green-50 ring-1 ring-green-200')}>
@@ -143,7 +149,9 @@ export default function OrgRegister() {
           </section>
 
           <div className="grid gap-2">
-            <Button size="lg" icon={LayoutDashboard} onClick={() => nav('/dashboard')}>{t('auth.goDashboard')}</Button>
+            {orgs.some(isApproved)
+              ? <Button size="lg" icon={LayoutDashboard} onClick={() => nav('/dashboard')}>{t('auth.goDashboard')}</Button>
+              : <Button size="lg" icon={Hourglass} onClick={() => nav('/org/pending')}>{t('auth.pendingTitle')}</Button>}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" icon={Plus} onClick={() => { setMode('form'); window.scrollTo({ top: 0 }) }}>{t('auth.registerAnother')}</Button>
               <Button variant="secondary" icon={MapIcon} onClick={() => nav('/map')}>{t('auth.openMap')}</Button>
@@ -155,7 +163,7 @@ export default function OrgRegister() {
   }
 
   return (
-    <div className="min-h-full bg-slate-50">
+    <div className="min-h-full bg-bg">
       <AppHeader />
       <main className="mx-auto max-w-xl px-4 py-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <h1 className="text-2xl font-black">{t('auth.orgTitle')}</h1>
@@ -198,6 +206,7 @@ export default function OrgRegister() {
           {/* categories multi-select */}
           <section>
             <SectionTitle icon={ListChecks}>{t('auth.categoriesTitle')}</SectionTitle>
+            {orgType && MODULE_ONLY.has(orgType) && <p className="mb-2 text-sm text-muted">{t('auth.noCategoryNeeded')}</p>}
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((c) => {
                 const m = CATEGORY_META[c]

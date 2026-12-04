@@ -461,3 +461,37 @@ verify_jwt = false
 [functions.sos]
 enabled = true
 verify_jwt = false
+
+# Pukaar (docs/CONTRACT-PUKAAR.md §4.1): every new function authenticates in code too.
+
+[functions.demo-login]
+enabled = true
+verify_jwt = false
+
+[functions.phone-session]
+enabled = true
+verify_jwt = false
+
+[functions.demo-responders]
+enabled = true
+verify_jwt = false
+
+[functions.realtime-session]
+enabled = true
+verify_jwt = false
+
+[functions.hamdard]
+enabled = true
+verify_jwt = false
+
+[functions.hamdard-tools]
+enabled = true
+verify_jwt = false
+
+[functions.qatra]
+enabled = true
+verify_jwt = false
+
+[functions.milgayi]
+enabled = true
+verify_jwt = false

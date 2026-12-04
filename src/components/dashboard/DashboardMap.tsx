@@ -41,8 +41,9 @@ export interface DashboardMapProps {
   onFollowCancel?: () => void
 }
 
-const BRAND = '#0f766e'
-const BRAND_FILL = '#14b8a6'
+// Pukaar warm accent (brand 600 / 400) for the unit's own HQ + service area
+const BRAND = '#D9622B'
+const BRAND_FILL = '#F0915F'
 
 type IconNode = Parameters<typeof svg>[0]
 const hqIcon = L.divIcon({

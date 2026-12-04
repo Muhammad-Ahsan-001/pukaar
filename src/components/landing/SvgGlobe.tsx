@@ -1,5 +1,5 @@
 // Lazy chunk: static light SVG globe centred on Pakistan (reduced motion / low-end / no WebGL). No animation loop.
-// Same daytime palette as the cobe globe: mint sphere, teal-slate land, Pakistan in brand teal, amber Islamabad.
+// Same daytime palette as the cobe globe: cream sphere, soft brown land, Pakistan in brand orange, brand Islamabad.
 import { geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'
 import { useEffect, useMemo, useState } from 'react'
 import { feature } from 'topojson-client'
@@ -46,39 +46,39 @@ export default function SvgGlobe({ onReady, label }: { onReady?: () => void; lab
     <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="absolute inset-0 size-full" aria-hidden="true">
       <defs>
         <radialGradient id="lp-sg-sphere" cx="40%" cy="34%" r="72%">
-          <stop offset="0%" stopColor="#f0fffc" />
-          <stop offset="55%" stopColor="#d4f8f2" />
-          <stop offset="90%" stopColor="#ade9e0" />
-          <stop offset="100%" stopColor="#c6f4ec" />
+          <stop offset="0%" stopColor="#FFFBF7" />
+          <stop offset="55%" stopColor="#FCEBDD" />
+          <stop offset="90%" stopColor="#F6D3BA" />
+          <stop offset="100%" stopColor="#FADFCC" />
         </radialGradient>
         <radialGradient id="lp-sg-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="70%" stopColor="#2dd4bf" stopOpacity="0" />
-          <stop offset="86%" stopColor="#2dd4bf" stopOpacity=".28" />
-          <stop offset="100%" stopColor="#99f6e4" stopOpacity="0" />
+          <stop offset="70%" stopColor="#EFB088" stopOpacity="0" />
+          <stop offset="86%" stopColor="#EFB088" stopOpacity=".28" />
+          <stop offset="100%" stopColor="#FBE9DB" stopOpacity="0" />
         </radialGradient>
       </defs>
       <circle cx={SIZE / 2} cy={SIZE / 2} r={SIZE * 0.46} fill="url(#lp-sg-glow)" />
       <path d={sphere} fill="url(#lp-sg-sphere)" stroke="rgba(255,255,255,.95)" strokeWidth="1.5" />
-      <path d={graticule} fill="none" stroke="rgba(15,118,110,.10)" strokeWidth=".6" />
+      <path d={graticule} fill="none" stroke="rgba(180,77,32,.10)" strokeWidth=".6" />
       {shapes.map((s, i) => (
         <path key={i} d={s.d}
-          fill={s.pk ? 'rgba(20,184,166,.6)' : 'rgba(71,107,103,.26)'}
-          stroke={s.pk ? '#0f766e' : 'rgba(71,107,103,.38)'} strokeWidth={s.pk ? 1.2 : 0.5} />
+          fill={s.pk ? 'rgba(224,113,60,.6)' : 'rgba(116,83,62,.26)'}
+          stroke={s.pk ? '#B44D20' : 'rgba(116,83,62,.38)'} strokeWidth={s.pk ? 1.2 : 0.5} />
       ))}
       {CITIES.map(([ln, la, r], i) => {
         const p = projection([ln, la])
         if (!p) return null
         return (
           <g key={i}>
-            <circle cx={p[0]} cy={p[1]} r={r * 2.2} fill={i < 2 ? 'rgba(245,158,11,.28)' : 'rgba(13,148,136,.2)'} />
-            <circle cx={p[0]} cy={p[1]} r={r * 0.8} fill={i < 2 ? '#f59e0b' : '#0d9488'} stroke="#fff" strokeWidth=".8" />
+            <circle cx={p[0]} cy={p[1]} r={r * 2.2} fill={i < 2 ? 'rgba(217,98,43,.28)' : 'rgba(245,158,11,.2)'} />
+            <circle cx={p[0]} cy={p[1]} r={r * 0.8} fill={i < 2 ? '#D9622B' : '#f59e0b'} stroke="#fff" strokeWidth=".8" />
           </g>
         )
       })}
       {label && isb && (
         <g transform={`translate(${isb[0]}, ${isb[1] - 22})`}>
-          <rect x={-label.length * 3.6 - 10} y={-12} width={label.length * 7.2 + 20} height={22} rx={11} fill="rgba(255,255,255,.95)" stroke="#fcd34d" />
-          <text textAnchor="middle" y={4} fill="#92400e" fontSize="12" fontWeight="700" fontFamily="Inter, sans-serif">{label}</text>
+          <rect x={-label.length * 3.6 - 10} y={-12} width={label.length * 7.2 + 20} height={22} rx={11} fill="rgba(255,255,255,.95)" stroke="#EFB088" />
+          <text textAnchor="middle" y={4} fill="#8F3E1D" fontSize="12" fontWeight="700" fontFamily="Inter, sans-serif">{label}</text>
         </g>
       )}
     </svg>

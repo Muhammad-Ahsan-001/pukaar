@@ -1,6 +1,6 @@
 import type { Namespace } from './index'
 
-// 'pwa' namespace — keys used as t('pwa.<key>'). Keep en and ur in sync.
+// 'pwa' namespace (owner W10, startup) — keys used as t('pwa.<key>'). Keep en and ur in sync.
 export default {
   en: {
     // toasts / push
@@ -12,11 +12,22 @@ export default {
     typeNearbyAlert: 'Alert near you',
     typeFoodAlert: 'Food available nearby',
     typeVerified: 'Report verified',
+    typeSosAlert: 'SOS alert',
+    typeSosLogged: 'SOS saved',
+    typeNewInfo: 'New info on a case',
+    typeEscalation: 'Escalated to your team',
+    typeBloodRequest: 'Blood needed nearby',
+    typeBloodUpdate: 'Update on a blood request',
+    typeDonorRequest: 'Can you donate blood?',
+    typeMedicineRequest: 'Medicine request nearby',
+    typeMedicineReply: 'A pharmacy replied',
+    typeReservation: 'Medicine reserved',
+    typeHamdardFollowup: 'Hamdard has a question',
     // install
     install: 'Install app',
-    installTitle: 'Install Awaaz',
-    installBody: 'Add Awaaz to your home screen. It opens faster and can alert you.',
-    installed: 'Awaaz is on your home screen',
+    installTitle: 'Install Pukaar',
+    installBody: 'Add Pukaar to your home screen. It opens faster and can alert you.',
+    installed: 'Pukaar is on your home screen',
     iosTitle: 'Add to Home Screen',
     iosStep1: 'Tap the Share button',
     iosStep2: 'Choose “Add to Home Screen”',
@@ -30,7 +41,7 @@ export default {
     updateReady: 'New version available',
     updateBody: 'Tap to refresh',
     updateNow: 'Refresh',
-    offlineReady: 'Awaaz now works offline',
+    offlineReady: 'Pukaar now works offline',
   },
   ur: {
     newAlert: 'نئی اطلاع',
@@ -41,10 +52,21 @@ export default {
     typeNearbyAlert: 'آپ کے قریب خطرہ',
     typeFoodAlert: 'قریب کھانا دستیاب ہے',
     typeVerified: 'رپورٹ کی تصدیق ہو گئی',
+    typeSosAlert: 'ایس او ایس الرٹ',
+    typeSosLogged: 'ایس او ایس محفوظ ہو گیا',
+    typeNewInfo: 'کیس پر نئی معلومات',
+    typeEscalation: 'کیس آپ کی ٹیم کو بھیجا گیا',
+    typeBloodRequest: 'قریب خون کی ضرورت ہے',
+    typeBloodUpdate: 'خون کی درخواست پر اپ ڈیٹ',
+    typeDonorRequest: 'کیا آپ خون دے سکتے ہیں؟',
+    typeMedicineRequest: 'قریب دوا کی درخواست',
+    typeMedicineReply: 'فارمیسی نے جواب دیا',
+    typeReservation: 'دوا آپ کے لیے رکھ لی گئی',
+    typeHamdardFollowup: 'ہمدرد کا ایک سوال',
     install: 'ایپ انسٹال کریں',
-    installTitle: 'آواز انسٹال کریں',
-    installBody: 'آواز کو ہوم اسکرین پر لگائیں۔ یہ جلدی کھلے گی اور آپ کو اطلاع دے سکے گی۔',
-    installed: 'آواز آپ کی ہوم اسکرین پر لگ گئی',
+    installTitle: 'پکار انسٹال کریں',
+    installBody: 'پکار کو ہوم اسکرین پر لگائیں۔ یہ جلدی کھلے گی اور آپ کو اطلاع دے سکے گی۔',
+    installed: 'پکار آپ کی ہوم اسکرین پر لگ گئی',
     iosTitle: 'ہوم اسکرین پر لگائیں',
     iosStep1: 'شیئر کا بٹن دبائیں',
     iosStep2: '”Add to Home Screen“ چنیں',
@@ -56,6 +78,6 @@ export default {
     updateReady: 'نیا ورژن دستیاب ہے',
     updateBody: 'تازہ کرنے کے لیے ٹچ کریں',
     updateNow: 'تازہ کریں',
-    offlineReady: 'آواز اب آف لائن بھی چلتی ہے',
+    offlineReady: 'پکار اب آف لائن بھی چلتی ہے',
   },
 } satisfies Namespace

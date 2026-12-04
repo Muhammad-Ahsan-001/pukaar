@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useI18n } from '../../lib/i18n'
+import { Logo as BrandLogo } from '../brand'
 import { useTimeAgo } from '../ui'
 import { SECTIONS, useAdmin, type LiveState, type Section } from './context'
 
@@ -151,7 +152,7 @@ function Logo({ side }: { side?: boolean }) {
   const { t } = useI18n()
   return (
     <div className="flex items-center gap-2.5">
-      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-base font-black text-white shadow-[0_6px_14px_-6px_rgb(15_118_110/0.6)] ring-1 ring-white/60">آ</span>
+      <BrandLogo size={36} />
       <div className="leading-tight">
         <div className="font-black tracking-tight text-slate-800">{t('common.appName')}</div>
         <div className={clsx('text-[11px] font-semibold', side ? 'text-brand-700' : 'hidden text-slate-500 sm:block')}>{t('admin.console')}</div>
@@ -217,7 +218,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <div className="font-latin truncate text-sm font-semibold text-slate-800">{name}</div>
             </div>
             <button type="button" aria-label={t('common.signOut')} title={t('common.signOut')}
-              onClick={() => { void signOut().then(() => nav('/')) }}
+              onClick={() => { void signOut().then(() => nav('/login', { replace: true })) }}
               className="inline-flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600">
               <LogOut className="size-4" />
             </button>
@@ -244,7 +245,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Languages className="size-4" /> {t('common.language')}
             </button>
             <button type="button" aria-label={t('common.signOut')} title={t('common.signOut')}
-              onClick={() => { void signOut().then(() => nav('/')) }} className={clsx(iconBtn, 'lg:hidden')}>
+              onClick={() => { void signOut().then(() => nav('/login', { replace: true })) }} className={clsx(iconBtn, 'lg:hidden')}>
               <LogOut className="size-[18px]" />
             </button>
           </div>

@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { Brain, Check, CloudUpload, Ear, Lightbulb, MapPin, ScanSearch, type LucideIcon } from 'lucide-react'
+import { BellRing, Brain, Check, CloudUpload, Ear, Lightbulb, MapPin, ScanSearch, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useI18n } from '../../lib/i18n'
 
-export type StepKey = 'upload' | 'listen' | 'understand' | 'duplicates' | 'pin'
+export type StepKey = 'upload' | 'listen' | 'understand' | 'duplicates' | 'pin' | 'alert'
 
 const STEP_META: Record<StepKey, { icon: LucideIcon; label: string }> = {
   upload: { icon: CloudUpload, label: 'report.stepUpload' },
@@ -11,6 +11,7 @@ const STEP_META: Record<StepKey, { icon: LucideIcon; label: string }> = {
   understand: { icon: Brain, label: 'report.stepUnderstand' },
   duplicates: { icon: ScanSearch, label: 'report.stepDuplicates' },
   pin: { icon: MapPin, label: 'report.stepPin' },
+  alert: { icon: BellRing, label: 'report.stepAlert' },
 }
 const TIPS = ['report.tip1', 'report.tip2', 'report.tip3', 'report.tip4']
 

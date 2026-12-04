@@ -1,13 +1,45 @@
-// Shared Edge Function types — mirrors docs/CONTRACT.md §2. Extend, don't break.
+// Shared Edge Function types — mirrors docs/CONTRACT.md §2 + docs/CONTRACT-PUKAAR.md §4.4. Extend, don't break.
+// Vocabulary types come from ./contract.ts (byte-identical with src/lib/contract.ts).
+import type { AttributeMap } from './attributes.ts'
+import type {
+  AttrView,
+  Category,
+  LocationSource,
+  ProcessReportRequestExtras,
+  ProcessReportResponseExtras,
+  ReportStatus,
+  Urgency,
+} from './contract.ts'
 
-export type Category = 'hazard' | 'fire' | 'flood' | 'water' | 'food' | 'health' | 'safety' | 'other'
-export type Urgency = 'low' | 'medium' | 'high' | 'critical'
-export type ReportStatus = 'unconfirmed' | 'verified' | 'disputed' | 'in_progress' | 'resolved'
-export type AssignmentStatus = 'alerted' | 'claimed' | 'in_progress' | 'resolved'
-export type Lang = 'ur' | 'en'
-export type Provider = 'openai' | 'gemini'
+export type {
+  ActionCard,
+  AssignmentStatus,
+  AttributeInput,
+  AttributeSource,
+  AttrView,
+  BloodGroup,
+  Category,
+  ConversationMode,
+  HamdardVoice,
+  Lang,
+  LocationMode,
+  LocationSource,
+  OrgType,
+  PlaybookKey,
+  ReportAttributeRow,
+  ReportChannel,
+  ReportStatus,
+  Role,
+  SpokenLang,
+  TraceAgent,
+  TraceStatus,
+  Urgency,
+} from './contract.ts'
 
-export const CATEGORIES: Category[] = ['hazard', 'fire', 'flood', 'water', 'food', 'health', 'safety', 'other']
+/** OpenAI is the only AI provider. */
+export type Provider = 'openai'
+
+export const CATEGORIES: Category[] = ['hazard', 'fire', 'flood', 'water', 'food', 'health', 'safety', 'accident', 'other']
 export const URGENCIES: Urgency[] = ['low', 'medium', 'high', 'critical']
 
 export interface AiMeta { provider: Provider; model: string; fallback: boolean; ms: number }
@@ -65,7 +97,7 @@ export interface DigestPin {
   distance_m?: number
 }
 
-export interface ProcessReportRequest {
+export interface ProcessReportRequest extends ProcessReportRequestExtras {
   client_id: string
   text?: string
   audio_path?: string
@@ -73,16 +105,23 @@ export interface ProcessReportRequest {
   lat?: number
   lng?: number
   accuracy_m?: number
-  location_source?: 'gps' | 'map' | 'geocoded'
+  location_source?: LocationSource
   address_text?: string
   language?: 'ur' | 'en' | 'pa' | 'auto'
-  ui_language: Lang
+  ui_language: 'ur' | 'en'
   category_hint?: Category
 }
 
 export interface RoutedOrg { org_id: string; org_name: string; org_type: string; distance_m: number; pushed: number }
 
-export interface ProcessReportResponse {
+/**
+ * Pukaar extras are optional here so process-report (W5) keeps compiling at F0; W5 fills them
+ * (actions, attributes, followup, dispatched_first, enrichment, ai_degraded, pipeline_ms).
+ * `attributes`: the contract type is AttrView[]; the Phase-1b process-report still returns the legacy AttributeMap
+ * under the same name, so both are allowed until W5 switches to AttrView[].
+ */
+export interface ProcessReportResponse extends Partial<Omit<ProcessReportResponseExtras, 'attributes'>> {
+  attributes?: AttrView[] | AttributeMap
   report_id: string
   cluster_id: string | null
   is_duplicate: boolean

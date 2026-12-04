@@ -112,12 +112,17 @@ function buildMessage(token: string, p: PushPayload) {
   data.cluster_id = p.cluster_id ?? data.cluster_id ?? ''
   data.url = url
   const link = /^https?:\/\//.test(url) ? url : `${APP_URL.replace(/\/$/, '')}${url.startsWith('/') ? '' : '/'}${url}`
+  // §4.5: data.alarm = '1' -> full-screen alarm (requireInteraction + long vibration, high urgency);
+  //       data.silent = '1' -> no sound / vibration. The service worker (W10) honours the same flags.
+  const alarm = data.alarm === '1'
+  const silent = data.silent === '1'
   return {
     message: {
       token,
       notification: { title: p.title, body: p.body },
       data,
       webpush: {
+        headers: { Urgency: alarm ? 'high' : 'normal', TTL: alarm ? '600' : '86400' },
         // FCM rejects the whole message when fcm_options.link is not HTTPS (e.g. APP_URL unset -> localhost);
         // the service worker opens data.url on click anyway.
         ...(link.startsWith('https://') ? { fcm_options: { link } } : {}),
@@ -126,6 +131,8 @@ function buildMessage(token: string, p: PushPayload) {
           badge: '/icons/badge-72.png',
           tag: data.cluster_id || data.type,
           renotify: true,
+          ...(alarm && !silent ? { requireInteraction: true, vibrate: [600, 200, 600, 200, 900] } : {}),
+          ...(silent ? { silent: true } : {}),
         },
       },
     },

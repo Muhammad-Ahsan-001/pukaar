@@ -1,41 +1,141 @@
 import clsx from 'clsx'
-import { BellRing, ChevronDown, Clock, Ear, Hourglass, Layers, Loader2, MapPin, MapPinPlus, Plus, Users, Utensils, Volume2, VolumeX } from 'lucide-react'
+import { BellRing, ChevronDown, Clock, Ear, Layers, Loader2, MapPin, MapPinPlus, Plus, ShieldAlert, Users, Utensils, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useReportAttributes } from '../../hooks/useReportAttributes'
+import { friendlyAiError } from '../../lib/aiErrors'
 import { api } from '../../lib/api'
 import type { AttributeMap } from '../../lib/attributes'
+import { hamdard } from '../../lib/api/hamdard'
+import type { ActionCard, AttrView, Category, ReportStatus, ReportStatusView, Urgency } from '../../lib/contract'
 import { useI18n } from '../../lib/i18n'
 import { supabase } from '../../lib/supabase'
 import type { ProcessReportResponse } from '../../lib/types'
+import { AttrChips, SafeCountdown } from '../attributes'
+import { ActionCards } from '../hamdard'
+import { EmergencyCallButtons } from '../sos/EmergencyCallButtons'
+import { WhyThisButton } from '../trace'
 import { AiLabel, CategoryIcon, StatusBadge, UrgencyBadge } from '../ui'
-import { AttributeChips } from './AttributeChips'
+import { FollowupPanel } from './FollowupPanel'
 import { orgMeta } from './orgMeta'
 
-/** Success screen after process-report: what the AI understood, where it went, who was alerted. */
+interface Live {
+  title_en: string; title_ur: string; summary_en: string; summary_ur: string; category: Category; urgency: Urgency
+  status: ReportStatus; confidence: number; ai_reason: string | null; enrichment: 'pending' | 'done' | 'failed'
+  food_type: string | null; food_servings: number | null; safe_until: string | null
+}
+
+/** While background enrichment runs (pending), re-read the report + pin every 3 s (max ~45 s) so titles, status and
+ *  confidence settle on screen without a reload. Own report: RLS allows the select. */
+function useEnriched(res: ProcessReportResponse): Live {
+  const [live, setLive] = useState<Live>(() => ({
+    title_en: res.title_en, title_ur: res.title_ur, summary_en: res.summary_en, summary_ur: res.summary_ur,
+    category: res.category, urgency: res.urgency, status: res.status, confidence: res.confidence, ai_reason: res.ai_reason,
+    enrichment: res.enrichment ?? 'done', food_type: res.food?.food_type ?? null, food_servings: res.food?.servings ?? null,
+    safe_until: res.food?.safe_until ?? null,
+  }))
+  useEffect(() => {
+    if ((res.enrichment ?? 'done') !== 'pending' || !res.report_id) return
+    let alive = true
+    let n = 0
+    const tick = async () => {
+      n++
+      try {
+        const [{ data: r }, { data: c }] = await Promise.all([
+          supabase.from('reports').select('title_en, title_ur, summary_en, summary_ur, category, urgency, enrichment_status, food_type, food_servings, safe_until')
+            .eq('id', res.report_id).maybeSingle(),
+          res.cluster_id
+            ? supabase.from('clusters').select('status, confidence, ai_reason, safe_until, food_servings').eq('id', res.cluster_id).maybeSingle()
+            : Promise.resolve({ data: null }),
+        ])
+        if (!alive || !r) return
+        const rr = r as Record<string, unknown>
+        const cc = (c ?? {}) as Record<string, unknown>
+        setLive((p) => ({
+          ...p,
+          title_en: (rr.title_en as string) || p.title_en, title_ur: (rr.title_ur as string) || p.title_ur,
+          summary_en: (rr.summary_en as string) || p.summary_en, summary_ur: (rr.summary_ur as string) || p.summary_ur,
+          category: (rr.category as Category) || p.category, urgency: (rr.urgency as Urgency) || p.urgency,
+          enrichment: (rr.enrichment_status as Live['enrichment']) || p.enrichment,
+          status: (cc.status as ReportStatus) || p.status,
+          confidence: typeof cc.confidence === 'number' ? cc.confidence : p.confidence,
+          ai_reason: (cc.ai_reason as string | null) ?? p.ai_reason,
+          food_type: (rr.food_type as string | null) ?? p.food_type,
+          food_servings: (cc.food_servings as number | null) ?? (rr.food_servings as number | null) ?? p.food_servings,
+          safe_until: (cc.safe_until as string | null) ?? (rr.safe_until as string | null) ?? p.safe_until,
+        }))
+        if (rr.enrichment_status !== 'pending') return
+      } catch { /* paused project: keep what we have */ }
+      if (alive && n < 15) timer = setTimeout(() => { void tick() }, 3000)
+    }
+    let timer = setTimeout(() => { void tick() }, 2500)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [res.report_id, res.cluster_id, res.enrichment])
+  return live
+}
+
+/** Live action cards: the submit response is a snapshot, but units are alerted later too (background food routing,
+ *  verification) and statuses move (alerted → acknowledged → en route). hamdard {action:'status'} (no AI) every 15 s
+ *  for ~5 min while the card is open; any failure keeps the last list. */
+function useLiveActions(res: ProcessReportResponse, enrichment: Live['enrichment']): ActionCard[] {
+  const [cards, setCards] = useState<ActionCard[]>(res.actions ?? [])
+  const settled = enrichment !== 'pending'
+  useEffect(() => {
+    if (!res.report_id || !res.cluster_id) return
+    let alive = true
+    let n = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tick = async () => {
+      n++
+      try {
+        const r = await hamdard({ action: 'status', report_id: res.report_id })
+        if (alive && r && typeof r === 'object' && 'actions' in r && Array.isArray((r as ReportStatusView).actions)) {
+          setCards((r as ReportStatusView).actions)
+        }
+      } catch { /* Hamdard unavailable / paused: keep the snapshot */ }
+      if (alive && n < 20) timer = setTimeout(() => { void tick() }, 15_000)
+    }
+    // first refresh once enrichment settled (background routing has run), else after 15 s
+    timer = setTimeout(() => { void tick() }, settled ? 1500 : 15_000)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [res.report_id, res.cluster_id, settled])
+  return cards
+}
+
+/** Success screen after process-report: what was understood, where it went, who was alerted, what Hamdard still asks. */
 export function ResultCard({ res, attributes, onSeeMap, onNew }: {
   res: ProcessReportResponse
-  /** details gathered in the intake conversation */
+  /** legacy: details gathered before submit (the live report_attributes rows win) */
   attributes?: AttributeMap | null
   onSeeMap: () => void
   onNew: () => void
 }) {
   const { t, pick, lang } = useI18n()
   const [count, setCount] = useState<number | null>(null)
-  const title = pick(res.title_en, res.title_ur)
-  const summary = pick(res.summary_en, res.summary_ur)
+  const live = useEnriched(res)
+  const rows = useReportAttributes({ reportId: res.report_id || null })
+  const chips: AttrView[] | AttributeMap | null = rows.current.length
+    ? rows.current
+    : Array.isArray(res.attributes) && res.attributes.length ? res.attributes : (res.attributes as AttributeMap | undefined) ?? attributes ?? null
+  const title = pick(live.title_en, live.title_ur)
+  const summary = pick(live.summary_en, live.summary_ur)
+  const safeTs = rows.current.find((r) => r.key === 'safe_until' && r.value_ts)?.value_ts ?? live.safe_until
+  const servings = Number(rows.current.find((r) => r.key === 'servings')?.value ?? '') || live.food_servings
+  const quota = res.ai_degraded === 'quota'
+  const urgent = live.urgency === 'high' || live.urgency === 'critical'
+  const degradedVoice = Boolean(res.ai_degraded) && live.category === 'other'
 
   // the response says "duplicate" but not how many reports the pin has now: read it from map_pins
   useEffect(() => {
     if (!res.is_duplicate || !res.cluster_id) return
     let alive = true
-    void supabase.from('map_pins').select('report_count').eq('id', res.cluster_id).maybeSingle()
+    void Promise.resolve(supabase.from('map_pins').select('report_count').eq('id', res.cluster_id).maybeSingle())
       .then(({ data }) => { if (alive && data) setCount((data as { report_count: number }).report_count) })
+      .catch(() => undefined)
     return () => { alive = false }
   }, [res.is_duplicate, res.cluster_id])
 
   const fmtDistance = (m: number) => (m >= 1000 ? t('common.km', { n: (m / 1000).toFixed(1) }) : t('common.m', { n: Math.round(m) }))
-  const safeUntil = res.food?.safe_until
-    ? new Date(res.food.safe_until).toLocaleTimeString(lang === 'ur' ? 'ur-PK' : 'en-PK', { hour: 'numeric', minute: '2-digit' })
-    : null
+  const actions = useLiveActions(res, live.enrichment)
 
   return (
     <div className="flex flex-col gap-3">
@@ -44,28 +144,57 @@ export function ResultCard({ res, attributes, onSeeMap, onNew }: {
           <MapPin className="size-4" />
         </span>
         <span className="text-base font-bold">{t('report.resultTitle')}</span>
+        {typeof res.pipeline_ms === 'number' && res.pipeline_ms > 0 && (
+          <span className="font-latin ms-auto text-xs text-slate-400" dir="ltr">{(res.pipeline_ms / 1000).toFixed(1)} s</span>
+        )}
       </div>
+
+      {(quota || degradedVoice) && (
+        <div role="status" className="flex flex-col gap-2 rounded-2xl bg-amber-50 p-3 text-amber-950 ring-1 ring-amber-200">
+          <p className="flex items-start gap-2 font-bold"><ShieldAlert className="mt-0.5 size-5 shrink-0" /> {quota ? friendlyAiError(res, lang).title : t('report.degradedTitle')}</p>
+          <p className="text-sm">{quota ? friendlyAiError(res, lang).body : t('report.degradedBody')}</p>
+          <EmergencyCallButtons compact />
+        </div>
+      )}
+
+      {res.dispatched_first && live.status === 'unconfirmed' && (
+        <div className="flex items-center gap-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-bold text-red-800 ring-1 ring-red-200">
+          <BellRing className="size-5 shrink-0" /> {t('report.routedEarly')}
+        </div>
+      )}
 
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start gap-3">
-          <CategoryIcon category={res.category} size={56} />
+          <CategoryIcon category={live.category} size={56} />
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center gap-1.5">
               <AiLabel />
-              <UrgencyBadge urgency={res.urgency} />
+              <UrgencyBadge urgency={live.urgency} />
             </div>
             <h3 className="text-lg font-bold leading-snug" dir="auto">{title}</h3>
           </div>
           <ListenButton text={summary || title} />
         </div>
         {summary && <p className="mt-2 text-slate-700" dir="auto">{summary}</p>}
-        <AttributeChips attributes={attributes} className="mt-3" />
+        <AttrChips attributes={chips} className="mt-3" />
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <StatusBadge status={res.status} />
-          <span className="font-latin text-xs text-slate-500" dir="ltr">{t('common.confidence', { n: Math.round(res.confidence * 100) })}</span>
+          <StatusBadge status={live.status} />
+          <span className="font-latin text-xs text-slate-500" dir="ltr">{t('common.confidence', { n: Math.round(live.confidence * 100) })}</span>
+          {live.enrichment === 'pending' && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+              <Loader2 className="size-3.5 animate-spin" /> {t('report.stillChecking')}
+            </span>
+          )}
         </div>
-        {res.ai_reason && <p className="mt-1 text-sm text-slate-500" dir="auto">{res.ai_reason}</p>}
+        {live.ai_reason && <p className="mt-1 text-sm text-slate-500" dir="auto">{live.ai_reason}</p>}
       </div>
+
+      {res.report_id && (res.followup?.needed
+        ? <FollowupPanel reportId={res.report_id} initial={res.followup.missing_slots} />
+        // went in as 'other' (AI missed its cap) and the background re-check found the category: ask its slots now
+        : res.category === 'other' && live.category !== 'other' && live.enrichment !== 'pending'
+          ? <FollowupPanel key={`probe-${live.category}`} reportId={res.report_id} initial={[]} probe />
+          : null)}
 
       <div className={clsx('flex min-h-12 items-center gap-3 rounded-2xl px-3 py-2', res.is_duplicate ? 'bg-violet-50 text-violet-900' : 'bg-brand-50 text-brand-900')}>
         {res.is_duplicate ? <Layers className="size-6 shrink-0" /> : <MapPinPlus className="size-6 shrink-0" />}
@@ -75,24 +204,24 @@ export function ResultCard({ res, attributes, onSeeMap, onNew }: {
         {res.is_duplicate && <Users className="ms-auto size-5 shrink-0 opacity-60" />}
       </div>
 
-      {res.food && (
-        <div className="flex flex-col gap-1.5 rounded-2xl bg-green-50 px-3 py-2.5 text-green-900">
-          <div className="flex items-center gap-2 font-semibold">
-            <Utensils className="size-5 shrink-0" />
-            <span dir="auto">{res.food.food_type}</span>
-          </div>
-          {res.food.servings > 0 && (
-            <div className="flex items-center gap-2 text-sm"><Users className="size-4 shrink-0" /> {t('report.foodServings', { n: res.food.servings })}</div>
+      {live.category === 'food' && (live.food_type || servings || safeTs) && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-green-50 px-3 py-2.5 text-green-900">
+          {live.food_type && (
+            <div className="flex items-center gap-2 font-semibold"><Utensils className="size-5 shrink-0" /><span dir="auto">{live.food_type}</span></div>
           )}
-          {safeUntil && (
-            <div className="flex items-center gap-2 text-sm"><Hourglass className="size-4 shrink-0" /> {t('report.safeUntil', { time: safeUntil })}</div>
-          )}
+          {servings ? <div className="flex items-center gap-2 text-sm"><Users className="size-4 shrink-0" /> {t('report.foodServings', { n: servings })}</div> : null}
+          {safeTs && <SafeCountdown until={safeTs} />}
         </div>
       )}
 
-      {res.routed.length > 0 ? (
-        <div className="rounded-2xl bg-red-50 p-3">
-          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-red-800">
+      {/* action transparency (W3) + "Why this?" (W6), §6.2 */}
+      {actions.length > 0 && <ActionCards cards={actions} compact />}
+      <WhyThisButton reportId={res.report_id} clusterId={res.cluster_id} compact />
+
+      {actions.length === 0 && res.routed.length > 0 ? (
+        // red only for emergencies: food / routine routing uses the brand tone
+        <div className={clsx('rounded-2xl p-3', urgent ? 'bg-red-50' : 'bg-brand-50')}>
+          <div className={clsx('mb-2 flex items-center gap-2 text-sm font-bold', urgent ? 'text-red-800' : 'text-brand-900')}>
             <BellRing className="size-5" /> {t('report.alertedTitle')}
           </div>
           <ul className="flex flex-col gap-1.5">
@@ -116,7 +245,7 @@ export function ResultCard({ res, attributes, onSeeMap, onNew }: {
             })}
           </ul>
         </div>
-      ) : res.status !== 'verified' && (
+      ) : actions.length === 0 && live.status !== 'verified' && (
         <div className="flex min-h-12 items-center gap-3 rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
           <Clock className="size-5 shrink-0" /> {t('report.noneAlerted')}
         </div>

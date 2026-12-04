@@ -2,18 +2,48 @@
 <html lang="ur" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f766e" />
-    <meta name="description" content="Awaaz — report local problems by voice, photo or text. AI verifies and alerts the right responders." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet" />
-    <title>Awaaz</title>
+    <title>Pukaar — پکار · Ek pukaar, sab tak</title>
+    <meta name="description" content="Pukaar: talk to Hamdard, its AI agent, in Urdu or English. Report emergencies, food, water and health problems, send a silent SOS, find blood (Qatra) or medicine (Mil Gayi). The right responders are alerted in seconds." />
+    <meta name="theme-color" content="#D9622B" />
+    <meta name="color-scheme" content="light" />
+    <meta name="application-name" content="Pukaar" />
+    <meta name="apple-mobile-web-app-title" content="Pukaar" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
+    <link rel="canonical" href="https://pukaar.avezea.com/" />
+
+    <!-- Open Graph / Twitter (absolute URLs: link previews are fetched by other sites) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pukaar" />
+    <meta property="og:url" content="https://pukaar.avezea.com/" />
+    <meta property="og:title" content="Pukaar — Ek pukaar, sab tak" />
+    <meta property="og:description" content="One call reaches everyone who can help. Talk to Hamdard in Urdu or English: emergencies, SOS, blood, medicine and food rescue for Islamabad and Rawalpindi." />
+    <meta property="og:image" content="https://pukaar.avezea.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Pukaar — پکار. Ek pukaar, sab tak. Talk to Hamdard, its AI agent." />
+    <meta property="og:locale" content="ur_PK" />
+    <meta property="og:locale:alternate" content="en_GB" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Pukaar — Ek pukaar, sab tak" />
+    <meta name="twitter:description" content="Talk to Hamdard in Urdu or English. Emergencies, SOS, blood, medicine and food rescue — the right responders alerted in seconds." />
+    <meta name="twitter:image" content="https://pukaar.avezea.com/og.png" />
+    <meta name="twitter:image:alt" content="Pukaar — پکار. Ek pukaar, sab tak." />
+    <style>
+      /* first paint before the CSS bundle: warm off-white, never a dark flash */
+      html, body { background: #FBF8F3; margin: 0; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="font-family: system-ui, sans-serif; padding: 24px; color: #1F2937;">
+        Pukaar needs JavaScript. In an emergency call Rescue 1122, Police 15, Fire 16 or Edhi 115.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

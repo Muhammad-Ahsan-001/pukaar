@@ -1,9 +1,11 @@
+// "My SOS log" on MePage (owner W7). Times are Pakistan time via fmtPk (AUDIT T3).
 import { MapPin, ShieldCheck, Siren } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../lib/api'
 import { useI18n } from '../../lib/i18n'
 import type { SosSession } from '../../lib/sos'
 import { supabase } from '../../lib/supabase'
+import { fmtPk } from '../../lib/time'
 import type { AppNotification } from '../../lib/types'
 import { AiLabel, Button, Spinner, useTimeAgo } from '../ui'
 import { SOS_RED, SOS_STATUS_META, SOS_TRIGGER_ICON, THREAT_COLOR } from './meta'
@@ -164,9 +166,7 @@ function SosLogItem({ row, orgs, notif, busy, failed, onEnd }: {
   const meta = SOS_STATUS_META[row.status] ?? SOS_STATUS_META.cancelled
   const Icon = meta.icon
   const TriggerIcon = SOS_TRIGGER_ICON[row.trigger] ?? SOS_TRIGGER_ICON.button
-  const when = new Date(row.started_at).toLocaleString(lang === 'ur' ? 'ur-PK' : 'en-PK', {
-    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-  })
+  const when = fmtPk(row.started_at, lang, { date: true })
   let duration = ''
   if (row.ended_at) {
     const secs = Math.max(0, Math.round((new Date(row.ended_at).getTime() - new Date(row.started_at).getTime()) / 1000))

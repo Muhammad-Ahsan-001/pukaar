@@ -91,15 +91,15 @@ export function HeroStage({ pins, onOpen, openLabel }: { pins: LandingPin[] | nu
       {showMap ? (
         <>
           <div className="lp-fade-in pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-start" style={{ animationDelay: '.5s' }}>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-lg shadow-teal-900/10 ring-1 ring-slate-200 backdrop-blur-sm">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-lg shadow-brand-900/10 ring-1 ring-slate-200 backdrop-blur-sm">
               <span className="lp-live-dot" />
-              <span className="font-latin uppercase tracking-wider text-red-600">{t('landing.stageLive')}</span>
+              <span className="font-latin uppercase tracking-wider text-brand-700">{t('landing.stageLive')}</span>
               <span className="text-slate-700">{count > 0 ? t('landing.stagePins', { n: count }) : t('landing.stagePinsNone')}</span>
             </span>
           </div>
           <div className="lp-fade-in absolute inset-x-3 bottom-7 z-10 flex justify-center" style={{ animationDelay: '.9s' }}>
             <button type="button" onClick={onOpen}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-4 text-sm font-bold text-white shadow-xl shadow-teal-900/25 ring-2 ring-white/80 transition hover:-translate-y-px hover:shadow-2xl active:scale-95">
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-4 text-sm font-bold text-white shadow-xl shadow-brand-900/25 ring-2 ring-white/80 transition hover:-translate-y-px hover:shadow-2xl active:scale-95">
               <MapIcon className="size-4 text-amber-300" />
               {openLabel}
               <ArrowRight className="size-4 rtl:-scale-x-100" />
@@ -109,7 +109,7 @@ export function HeroStage({ pins, onOpen, openLabel }: { pins: LandingPin[] | nu
       ) : mode === 'static' ? (
         <div className="absolute inset-x-3 bottom-1 z-10 flex justify-center">
           <button type="button" onClick={() => setMapWanted(true)} disabled={mapWanted}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-4 text-sm font-bold text-white shadow-xl shadow-teal-900/25 ring-2 ring-white/80 transition hover:-translate-y-px hover:shadow-2xl active:scale-95 disabled:opacity-80">
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-4 text-sm font-bold text-white shadow-xl shadow-brand-900/25 ring-2 ring-white/80 transition hover:-translate-y-px hover:shadow-2xl active:scale-95 disabled:opacity-80">
             <MapIcon className="size-4 text-amber-300" />
             {mapWanted ? t('landing.stageLoading') : t('landing.stageOpen')}
           </button>

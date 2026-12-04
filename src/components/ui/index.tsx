@@ -163,3 +163,35 @@ export function useTimeAgo() {
     return t('common.daysAgo', { n: Math.round(h / 24) })
   }
 }
+
+/**
+ * F0 placeholder for a page whose owner has not built it yet (docs/CONTRACT-PUKAAR.md §1.1). Light, centred,
+ * bilingual title, "being built" note and a way back. Owners replace their page; do not build features on this.
+ */
+export function PagePlaceholder({ icon: Icon, titleEn, titleUr, backTo, children }: {
+  icon: LucideIcon
+  titleEn: string
+  titleUr: string
+  /** absolute href to leave the page (e.g. '/app/' or '/'); omitted = no back link */
+  backTo?: string
+  children?: ReactNode
+}) {
+  const { lang, pick } = useI18n()
+  return (
+    <div className="flex min-h-full flex-col items-center justify-center gap-4 bg-slate-50 px-4 py-10 text-center">
+      <span className="inline-flex size-16 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+        <Icon className="size-8" aria-hidden />
+      </span>
+      <h1 className="text-2xl font-bold text-ink">{pick(titleEn, titleUr)}</h1>
+      <p className="max-w-sm text-base text-slate-600">
+        {lang === 'ur' ? 'یہ حصہ ابھی تیار ہو رہا ہے۔' : 'This part of the app is being built.'}
+      </p>
+      {children}
+      {backTo && (
+        <a href={backTo} className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-4 font-semibold text-ink">
+          {lang === 'ur' ? 'واپس' : 'Back'}
+        </a>
+      )}
+    </div>
+  )
+}

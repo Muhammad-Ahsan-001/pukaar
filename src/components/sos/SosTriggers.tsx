@@ -1,28 +1,28 @@
+// App-wide, invisible SOS triggers (mounted once in <PwaLayer/>, docs/CONTRACT-PUKAAR.md §6.2, §8.5). Owner: W7.
+//  - Shake (opt-in, localStorage sos.shake): 3 peaks above 15 m/s² (gravity removed) within 1.2 s -> /sos?trigger=shake,
+//    which shows the same 5 s countdown with Cancel as the held button (on /sos itself the countdown starts directly;
+//    never on the disguise screen).
+//  - After a reload anywhere in the app, an open SOS session resumes its live trail + realtime watch.
+// No volume-button listener: browsers and PWAs never receive hardware volume keys (AUDIT, DECISIONS).
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../hooks/useAuth'
-import type { SosTrigger } from '../../lib/sos'
+import { isDisguised } from '../../lib/disguise'
+import { useI18n } from '../../lib/i18n'
+import { resumeActiveSos } from '../../lib/sosDispatch'
 import { motionSupported, useSosSettings } from './settings'
 import { vibrate } from './sosClient'
 
-// Volume keys: 3 presses within 2.5 s.
-const VOLUME_KEYS = new Set(['AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown'])
-const VOLUME_KEYCODES = new Set([174, 175, 182, 183])
-const VOLUME_PRESSES = 3
-const VOLUME_WINDOW_MS = 2500
-
-// Shake: 3 strong peaks within 2 s (a peak = linear acceleration above ~1.6 g, peaks >= 250 ms apart).
 const SHAKE_PEAKS = 3
-const SHAKE_WINDOW_MS = 2000
-const SHAKE_THRESHOLD = 16 // m/s², gravity removed
-const SHAKE_MIN_GAP_MS = 250
+const SHAKE_WINDOW_MS = 1200
+const SHAKE_THRESHOLD = 15 // m/s², gravity removed
+const SHAKE_MIN_GAP_MS = 150
+const COOLDOWN_MS = 6000
+/** Routes where the global triggers stay quiet: the staff consoles. */
+const QUIET_PREFIXES = ['/dashboard', '/admin', '/command']
 
-const COOLDOWN_MS = 4000
-/** Routes where the global triggers stay quiet: SOS itself and the staff consoles. */
-const QUIET_PREFIXES = ['/sos', '/dashboard', '/admin']
-
-function isVolumeKey(e: KeyboardEvent): boolean {
-  return VOLUME_KEYS.has(e.key) || VOLUME_KEYCODES.has(e.keyCode)
+/** The SOS screen's own Silent switch (SosPage, localStorage). */
+function silentPref(): boolean {
+  try { return localStorage.getItem('pukaar.sos.silent') === '1' } catch { return false }
 }
 
 /** Acceleration without gravity (m/s²); falls back to |a incl. gravity| − g on devices without `acceleration`. */
@@ -41,49 +41,17 @@ function push(times: number[], now: number, windowMs: number, needed: number): b
   return times.length >= needed
 }
 
-/**
- * App-wide, invisible SOS triggers (mounted once in <PwaLayer/>):
- *  - hardware volume keys pressed 3× within 2.5 s (best effort: only some Android browsers deliver them,
- *    and only while the app is open in the foreground);
- *  - opt-in shake detector (3 strong shakes in 2 s).
- * Both → navigate('/sos?trigger=volume|shake'). Settings: localStorage sos.volume (default on), sos.shake (default off).
- * Armed only while signed in (anonymous OK) and never on /sos or the staff consoles.
- */
 export function SosTriggers() {
   const nav = useNavigate()
   const { pathname } = useLocation()
-  const { session } = useAuth()
+  const { lang } = useI18n()
   const settings = useSosSettings()
-  const armed = Boolean(session) && !QUIET_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  const armed = !QUIET_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  const onSosPage = pathname === '/sos'
   const lastFire = useRef(0)
 
-  const fire = useRef<(trigger: SosTrigger) => void>(() => undefined)
-  useEffect(() => {
-    fire.current = (trigger) => {
-      const now = Date.now()
-      if (now - lastFire.current < COOLDOWN_MS) return
-      lastFire.current = now
-      vibrate([60, 40, 60])
-      nav(`/sos?trigger=${trigger}`)
-    }
-  }, [nav])
+  useEffect(() => { resumeActiveSos() }, [])
 
-  // ---- volume keys
-  useEffect(() => {
-    if (!armed || !settings.volume) return
-    const presses: number[] = []
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || !isVolumeKey(e)) return
-      if (push(presses, performance.now(), VOLUME_WINDOW_MS, VOLUME_PRESSES)) {
-        presses.length = 0
-        fire.current('volume')
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [armed, settings.volume])
-
-  // ---- shake
   useEffect(() => {
     if (!armed || !settings.shake || !motionSupported()) return
     const peaks: number[] = []
@@ -96,12 +64,23 @@ export function SosTriggers() {
       lastPeak = now
       if (push(peaks, now, SHAKE_WINDOW_MS, SHAKE_PEAKS)) {
         peaks.length = 0
-        fire.current('shake')
+        if (Date.now() - lastFire.current < COOLDOWN_MS) return
+        // the black disguise screen has its own hidden trigger (triple-tap); a shake there could not be cancelled
+        if (onSosPage && isDisguised()) return
+        lastFire.current = Date.now()
+        vibrate([60, 40, 60])
+        if (onSosPage) {
+          // already on /sos (a ?trigger= URL is consumed only once): start the same 5 s countdown directly;
+          // it is a no-op while a countdown runs or an SOS is being sent / alerted
+          void import('./engine').then((m) => m.startCountdown({ trigger: 'shake', silent: silentPref(), lang })).catch(() => undefined)
+        } else {
+          nav('/sos?trigger=shake')
+        }
       }
     }
     window.addEventListener('devicemotion', onMotion)
     return () => window.removeEventListener('devicemotion', onMotion)
-  }, [armed, settings.shake])
+  }, [armed, onSosPage, settings.shake, nav, lang])
 
   return null
 }

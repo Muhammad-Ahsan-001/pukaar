@@ -1,6 +1,6 @@
 // Step 4 — voice profile: ONE spoken question ("tell us your name and your area") → voice-profile Edge Function
 // extracts name + area → read-back card (icons first) with the confirmation clip → green ✓ saves via
-// complete_onboarding, red ✗ asks again. Silence / too-short takes are caught on the phone before uploading.
+// complete_onboarding, red ✗ asks again. Silence / too-short takes are caught on the phone before uploading. Owner: W1.
 import clsx from 'clsx'
 import {
   Check, CircleAlert, Keyboard, Languages, Loader2, MapPin, Mic, Pencil, Sparkles, Square, UserRound, Volume2, X,
@@ -47,7 +47,7 @@ export function ProfileStep({ phone, initialDraft, onSaved }: {
   onSaved: (d: ProfileDraft) => void
 }) {
   const { t, lang, setLang } = useI18n()
-  const { refreshProfile } = useAuth()
+  const { refreshProfile, profile } = useAuth()
   const rec = useRecorder({ maxMs: MAX_TAKE_MS })
   const canRecord = isRecordingSupported()
   const [phase, setPhase] = useState<Phase>(() => (initialDraft ? 'confirm' : canRecord ? 'ask' : 'typing'))
@@ -207,7 +207,8 @@ export function ProfileStep({ phone, initialDraft, onSaved }: {
     setSaving(true)
     setError(null)
     try {
-      await api.completeOnboarding({ display_name: name, home_area: area, language: d.language, phone: toE164(phone) })
+      // the number is already on the account (phone-session); only an account without one sends it here
+      await api.completeOnboarding({ display_name: name, home_area: area, language: d.language, phone: profile?.phone ? null : toE164(phone) })
       if (d.language !== lang) setLang(d.language)
       await refreshProfile()
       if (!alive.current) return

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Camera, Keyboard, LocateFixed, Mic, type LucideIcon } from 'lucide-react'
+import { Camera, Keyboard, LocateFixed, MapPin, Mic, type LucideIcon } from 'lucide-react'
 import { memo, type ReactNode } from 'react'
 import type { GeoState } from '../../hooks/useGeolocation'
 import { useI18n } from '../../lib/i18n'
@@ -65,11 +65,28 @@ export const ActionBar = memo(function ActionBar({
   )
 })
 
-/** Floating "locate me" button. */
+/** Floating "locate me" button. In Islamabad demo mode (`demo`) it recentres on the demo report pin instead. */
 export const LocateButton = memo(function LocateButton({
-  state, onLocate, className,
-}: { state: GeoState; onLocate: () => void; className?: string }) {
+  state, onLocate, className, demo = false,
+}: { state: GeoState; onLocate: () => void; className?: string; demo?: boolean }) {
   const { t } = useI18n()
+  if (demo) {
+    const label = t('location.recentre')
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        onClick={onLocate}
+        className={clsx(
+          'inline-flex size-14 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-700 shadow-md transition active:scale-95',
+          className,
+        )}
+      >
+        <MapPin className="size-7" strokeWidth={2.4} />
+      </button>
+    )
+  }
   const label = state === 'locating' ? t('map.locating') : t('map.locate')
   return (
     <button

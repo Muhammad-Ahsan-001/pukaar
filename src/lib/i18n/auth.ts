@@ -1,6 +1,6 @@
 import type { Namespace } from './index'
 
-// 'auth' namespace — Landing, Login, Onboarding, Me, OrgRegister, Admin. Keys used as t('auth.<key>'). Keep en and ur in sync.
+// 'auth' namespace (owner W1, lazy) — Landing, Login, Onboarding, Me, OrgRegister, OrgPending, Admin. Keys used as t('auth.<key>'). Keep en and ur in sync.
 export default {
   en: {
     // ---- Landing ----
@@ -27,12 +27,12 @@ export default {
     orgSignIn: 'Organisations / responders sign in',
     trustLine: 'Free · Any phone · اردو + English',
     sosTitle: "Women's safety SOS",
-    sosBody: 'In danger? Awaaz listens quietly and, if it hears a threat, alerts the nearest police with your live location. It is saved in your app too.',
+    sosBody: 'In danger? Pukaar listens quietly and, if it hears a threat, alerts the nearest police with your live location. It is saved in your app too.',
     sosHold: 'Hold the red SOS button',
-    sosVolume: 'Press a volume button 3 times',
+    sosVolume: 'Volume-button SOS: coming soon in the Android app',
     sosSilent: 'Silent — no sound plays',
     sosPolice: 'Nearby police alerted',
-    sosNote: 'The volume-button trigger works on some Android phones, while Awaaz is open on screen.',
+    sosNote: 'Phones do not give volume-button presses to web apps, so this comes with the Android app.',
 
     // ---- Login ----
     signInTab: 'Sign in',
@@ -48,8 +48,8 @@ export default {
     signUpBtn: 'Create account',
     whoAreYou: 'Who are you?',
     or: 'or',
-    continueAnon: 'Continue without account',
-    continueAnonHint: 'Speak your name and area — no email needed',
+    continueAnon: 'Try as a guest',
+    continueAnonHint: 'No number or email. You can add them later.',
     demoTitle: 'Demo accounts',
     demoHint: 'One tap signs you in. For judges and testing.',
     demoGroup_responder: 'Authorities & responders',
@@ -65,7 +65,7 @@ export default {
     needName: 'Please enter your name',
     needEmail: 'Please enter a valid email',
     needPassword: 'Password must be at least 6 characters',
-    guestUpgradeNote: 'You are a guest now. Creating an account starts a new profile.',
+    guestUpgradeNote: 'You are a guest now. Your reports stay with your new account.',
 
     // ---- roles ----
     role_citizen: 'Citizen',
@@ -74,7 +74,7 @@ export default {
     role_admin: 'Admin',
     roleDesc_citizen: 'Report problems in my area',
     roleDesc_ngo: 'Shelter, food bank or health NGO',
-    roleDesc_responder: 'Rescue 1122, fire, police or water',
+    roleDesc_responder: 'Rescue 1122, fire, police, water, hospital, blood bank or pharmacy',
     roleDesc_admin: 'Approves organisations',
 
     // ---- errors ----
@@ -86,6 +86,7 @@ export default {
     err_signupDisabled: 'New sign-ups are turned off right now.',
     err_rateLimit: 'Too many tries. Wait a minute and try again.',
     err_network: 'No internet connection. Check it and try again.',
+    err_unavailable: 'The service is not available right now. Please try again in a minute.',
     err_notAllowed: 'You are not allowed to do this.',
     err_generic: 'Something went wrong. Please try again.',
     dismiss: 'Dismiss',
@@ -97,7 +98,7 @@ export default {
 
     // ---- Me ----
     guest: 'Guest',
-    guestHint: 'You are using Awaaz as a guest. Create an account to keep your reports safe on any phone.',
+    guestHint: 'You are using Pukaar as a guest. Add your email to keep your reports safe on any phone. Your reports stay yours.',
     createAccount: 'Create account',
     myReportsTab: 'My reports',
     alertsTab: 'Alerts',
@@ -170,6 +171,57 @@ export default {
     noCentre: 'No centre chosen yet',
     radiusKm: '{n} km radius',
 
+    // ---- Pukaar: login (W1) ----
+    loginTitle: 'Welcome to Pukaar',
+    loginSub: 'Report, get help, or help others. Urdu and English.',
+    phoneStart: 'Start with your mobile number',
+    phoneStartHint: 'Speak your name. No email, no password.',
+    orgSectionTitle: 'Responders & organisations',
+    orgSectionHint: 'Sign in with email, or create an account for your organisation.',
+    forgotPassword: 'Forgot password?',
+    resetSent: 'If this email has an account, a reset link is on its way. Open it on this phone.',
+    resetTitle: 'Set a new password',
+    newPassword: 'New password',
+    savePassword: 'Save password',
+    passwordSaved: 'Password saved. You are signed in.',
+    retry: 'Try again',
+    signOut: 'Sign out',
+    // ---- errors (Pukaar) ----
+    err_invalidPhone: 'Please enter a Pakistani mobile number, e.g. 0300 1234567.',
+    err_phoneInUse: 'This number already has an account. Sign in with the number instead.',
+    err_phoneReserved: 'This number cannot be used here. Please use another number.',
+    err_code: 'That code is not right. Try again.',
+    err_codeExpired: 'The code has expired. Ask for a new code.',
+    err_orgTypeRole: 'This account cannot register that type of organisation.',
+    err_demoReadonly: 'The demo admin account can look but not change anything.',
+    err_demoLocked: 'Demo accounts keep their role. Use “Switch role” instead.',
+    err_anonRole: 'Please add your email first, then choose a role.',
+    err_linkExpired: 'The sign-in link expired. Please tap again.',
+    err_aiBusy: 'Our AI helper is resting right now. You can still report and call for help.',
+    // ---- roles / org types (Pukaar) ----
+    role_command: 'Command Centre',
+    roleDesc_command: 'Watches every incident and escalation',
+    orgType_hospital: 'Hospital',
+    orgType_blood_bank: 'Blood bank',
+    orgType_pharmacy: 'Pharmacy',
+    noCategoryNeeded: 'Blood banks and pharmacies get requests from Qatra and Mil Gayi. No problem types needed.',
+    // ---- org pending (W1) ----
+    pendingTitle: 'Waiting for approval',
+    pendingBody: 'An admin checks every organisation before alerts start. This page updates by itself.',
+    pendingChecking: 'Checking again every 15 seconds',
+    pendingApprovedTitle: 'Approved!',
+    pendingApprovedBody: 'Your organisation can now receive alerts.',
+    pendingNoOrg: 'You have not registered an organisation yet.',
+    pendingDemo: 'Judges: use Quick Access on the login screen to see a ready responder dashboard.',
+    checkNow: 'Check now',
+    // ---- Me: guest upgrade (W1) ----
+    upgradeTitle: 'Keep your reports safe',
+    upgradeBtn: 'Add email',
+    upgradeSent: 'Check your email and tap the link to confirm. Your reports stay with you.',
+    upgradeDone: 'Your account is saved.',
+    signedInWith: 'Signed in with {what}',
+    phoneVerified: 'Number verified',
+
     // ---- Admin ----
     adminTitle: 'Admin',
     pendingOrgs: 'Waiting for approval',
@@ -185,7 +237,7 @@ export default {
     byCategory: 'By category',
     owner: 'Owner: {name}',
     unknownOwner: 'Unknown owner',
-    viewOnMap: 'View on Google Maps',
+    viewOnMap: 'View on OpenStreetMap',
     approvedToast: '{name} approved',
     rejectedToast: '{name} rejected',
     revokedToast: '{name} approval removed',
@@ -216,12 +268,12 @@ export default {
     orgSignIn: 'تنظیمیں / امدادی ادارے سائن ان کریں',
     trustLine: 'مفت · ہر فون پر · اردو + English',
     sosTitle: 'خواتین کی حفاظت — SOS',
-    sosBody: 'خطرے میں ہیں؟ آواز خاموشی سے سنتی ہے، اور دھمکی سنائی دے تو آپ کی موجودہ جگہ کے ساتھ قریبی پولیس کو فوراً اطلاع دیتی ہے۔ یہ آپ کی ایپ میں بھی محفوظ ہو جاتا ہے۔',
+    sosBody: 'خطرے میں ہیں؟ پکار خاموشی سے سنتی ہے، اور دھمکی سنائی دے تو آپ کی موجودہ جگہ کے ساتھ قریبی پولیس کو فوراً اطلاع دیتی ہے۔ یہ آپ کی ایپ میں بھی محفوظ ہو جاتا ہے۔',
     sosHold: 'لال SOS بٹن دبا کر رکھیں',
-    sosVolume: 'والیوم بٹن 3 بار دبائیں',
+    sosVolume: 'والیوم بٹن سے SOS: جلد اینڈرائیڈ ایپ میں',
     sosSilent: 'خاموش — کوئی آواز نہیں بجتی',
     sosPolice: 'قریبی پولیس کو اطلاع',
-    sosNote: 'والیوم بٹن والا طریقہ کچھ اینڈرائیڈ فونز پر کام کرتا ہے، جب آواز اسکرین پر کھلی ہو۔',
+    sosNote: 'فون ویب ایپ کو والیوم بٹن نہیں دیتے، اس لیے یہ اینڈرائیڈ ایپ کے ساتھ آئے گا۔',
 
     // ---- Login ----
     signInTab: 'سائن ان',
@@ -237,8 +289,8 @@ export default {
     signUpBtn: 'اکاؤنٹ بنائیں',
     whoAreYou: 'آپ کون ہیں؟',
     or: 'یا',
-    continueAnon: 'اکاؤنٹ کے بغیر جاری رکھیں',
-    continueAnonHint: 'اپنا نام اور علاقہ بول کر بتائیں — ای میل کی ضرورت نہیں',
+    continueAnon: 'مہمان کے طور پر آزمائیں',
+    continueAnonHint: 'نہ نمبر، نہ ای میل۔ بعد میں شامل کر سکتے ہیں۔',
     demoTitle: 'ڈیمو اکاؤنٹس',
     demoHint: 'ایک ٹیپ سے سائن ان۔ ججز اور ٹیسٹنگ کے لیے۔',
     demoGroup_responder: 'سرکاری و امدادی ادارے',
@@ -254,7 +306,7 @@ export default {
     needName: 'براہ کرم اپنا نام لکھیں',
     needEmail: 'براہ کرم درست ای میل لکھیں',
     needPassword: 'پاس ورڈ کم از کم 6 حروف کا ہو',
-    guestUpgradeNote: 'آپ ابھی مہمان ہیں۔ اکاؤنٹ بنانے سے نئی پروفائل بنے گی۔',
+    guestUpgradeNote: 'آپ ابھی مہمان ہیں۔ آپ کی رپورٹس نئے اکاؤنٹ میں رہیں گی۔',
 
     // ---- roles ----
     role_citizen: 'شہری',
@@ -263,7 +315,7 @@ export default {
     role_admin: 'ایڈمن',
     roleDesc_citizen: 'اپنے علاقے کے مسائل رپورٹ کریں',
     roleDesc_ngo: 'پناہ گاہ، فوڈ بینک یا صحت تنظیم',
-    roleDesc_responder: 'ریسکیو 1122، فائر، پولیس یا واسا',
+    roleDesc_responder: 'ریسکیو 1122، فائر، پولیس، واسا، ہسپتال، بلڈ بینک یا فارمیسی',
     roleDesc_admin: 'تنظیموں کی منظوری دیتا ہے',
 
     // ---- errors ----
@@ -275,6 +327,7 @@ export default {
     err_signupDisabled: 'نئے اکاؤنٹ ابھی نہیں بن سکتے۔',
     err_rateLimit: 'بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
     err_network: 'انٹرنیٹ کنکشن نہیں۔ چیک کر کے دوبارہ کوشش کریں۔',
+    err_unavailable: 'سروس اس وقت دستیاب نہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
     err_notAllowed: 'آپ کو اس کی اجازت نہیں۔',
     err_generic: 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔',
     dismiss: 'ہٹائیں',
@@ -286,7 +339,7 @@ export default {
 
     // ---- Me ----
     guest: 'مہمان',
-    guestHint: 'آپ مہمان کے طور پر آواز استعمال کر رہے ہیں۔ اپنی رپورٹس کسی بھی فون پر محفوظ رکھنے کے لیے اکاؤنٹ بنائیں۔',
+    guestHint: 'آپ مہمان کے طور پر پکار استعمال کر رہے ہیں۔ رپورٹس کسی بھی فون پر محفوظ رکھنے کے لیے ای میل شامل کریں۔ آپ کی رپورٹس آپ کی ہی رہیں گی۔',
     createAccount: 'اکاؤنٹ بنائیں',
     myReportsTab: 'میری رپورٹس',
     alertsTab: 'الرٹس',
@@ -359,6 +412,57 @@ export default {
     noCentre: 'ابھی مرکز نہیں چنا گیا',
     radiusKm: '{n} کلومیٹر دائرہ',
 
+    // ---- Pukaar: login (W1) ----
+    loginTitle: 'پکار میں خوش آمدید',
+    loginSub: 'رپورٹ کریں، مدد لیں یا مدد کریں۔ اردو اور انگریزی۔',
+    phoneStart: 'موبائل نمبر سے شروع کریں',
+    phoneStartHint: 'اپنا نام بولیں۔ نہ ای میل، نہ پاس ورڈ۔',
+    orgSectionTitle: 'امدادی ادارے اور تنظیمیں',
+    orgSectionHint: 'ای میل سے سائن ان کریں، یا اپنی تنظیم کا اکاؤنٹ بنائیں۔',
+    forgotPassword: 'پاس ورڈ بھول گئے؟',
+    resetSent: 'اگر اس ای میل کا اکاؤنٹ ہے تو نیا پاس ورڈ بنانے کا لنک بھیج دیا گیا ہے۔ اسے اسی فون پر کھولیں۔',
+    resetTitle: 'نیا پاس ورڈ بنائیں',
+    newPassword: 'نیا پاس ورڈ',
+    savePassword: 'پاس ورڈ محفوظ کریں',
+    passwordSaved: 'پاس ورڈ محفوظ ہو گیا۔ آپ سائن ان ہیں۔',
+    retry: 'دوبارہ کوشش کریں',
+    signOut: 'سائن آؤٹ',
+    // ---- errors (Pukaar) ----
+    err_invalidPhone: 'پاکستانی موبائل نمبر لکھیں، مثلاً 0300 1234567۔',
+    err_phoneInUse: 'اس نمبر کا اکاؤنٹ پہلے سے موجود ہے۔ نمبر سے سائن ان کریں۔',
+    err_phoneReserved: 'یہ نمبر یہاں استعمال نہیں ہو سکتا۔ کوئی اور نمبر لکھیں۔',
+    err_code: 'یہ کوڈ درست نہیں۔ دوبارہ کوشش کریں۔',
+    err_codeExpired: 'کوڈ کی مدت ختم ہو گئی۔ نیا کوڈ منگوائیں۔',
+    err_orgTypeRole: 'یہ اکاؤنٹ اس قسم کی تنظیم رجسٹر نہیں کر سکتا۔',
+    err_demoReadonly: 'ڈیمو ایڈمن صرف دیکھ سکتا ہے، کچھ بدل نہیں سکتا۔',
+    err_demoLocked: 'ڈیمو اکاؤنٹ کا کردار نہیں بدلتا۔ «کردار بدلیں» استعمال کریں۔',
+    err_anonRole: 'پہلے اپنی ای میل شامل کریں، پھر کردار چنیں۔',
+    err_linkExpired: 'سائن ان لنک کی مدت ختم ہو گئی۔ دوبارہ ٹیپ کریں۔',
+    err_aiBusy: 'ہمارا AI مددگار ابھی دستیاب نہیں۔ آپ پھر بھی رپورٹ اور ایمرجنسی کال کر سکتے ہیں۔',
+    // ---- roles / org types (Pukaar) ----
+    role_command: 'کمانڈ سینٹر',
+    roleDesc_command: 'ہر واقعے اور ایسکلیشن پر نظر',
+    orgType_hospital: 'ہسپتال',
+    orgType_blood_bank: 'بلڈ بینک',
+    orgType_pharmacy: 'فارمیسی',
+    noCategoryNeeded: 'بلڈ بینک اور فارمیسی کو درخواستیں قطرہ اور مل گئی سے آتی ہیں۔ مسئلے کی قسم چننے کی ضرورت نہیں۔',
+    // ---- org pending (W1) ----
+    pendingTitle: 'منظوری کا انتظار',
+    pendingBody: 'الرٹس شروع ہونے سے پہلے ایڈمن ہر تنظیم کی جانچ کرتا ہے۔ یہ صفحہ خود تازہ ہوتا رہے گا۔',
+    pendingChecking: 'ہر 15 سیکنڈ بعد دوبارہ دیکھا جا رہا ہے',
+    pendingApprovedTitle: 'منظور ہو گئی!',
+    pendingApprovedBody: 'آپ کی تنظیم کو اب الرٹس مل سکتے ہیں۔',
+    pendingNoOrg: 'آپ نے ابھی کوئی تنظیم رجسٹر نہیں کی۔',
+    pendingDemo: 'ججز: تیار ڈیش بورڈ دیکھنے کے لیے لاگ ان اسکرین پر کوئیک ایکسیس استعمال کریں۔',
+    checkNow: 'ابھی دیکھیں',
+    // ---- Me: guest upgrade (W1) ----
+    upgradeTitle: 'اپنی رپورٹس محفوظ رکھیں',
+    upgradeBtn: 'ای میل شامل کریں',
+    upgradeSent: 'اپنی ای میل دیکھیں اور تصدیق کے لنک پر ٹیپ کریں۔ آپ کی رپورٹس آپ کے پاس رہیں گی۔',
+    upgradeDone: 'آپ کا اکاؤنٹ محفوظ ہو گیا۔',
+    signedInWith: '{what} سے سائن ان',
+    phoneVerified: 'نمبر کی تصدیق ہو گئی',
+
     // ---- Admin ----
     adminTitle: 'ایڈمن',
     pendingOrgs: 'منظوری کے منتظر',
@@ -374,7 +478,7 @@ export default {
     byCategory: 'قسم کے لحاظ سے',
     owner: 'مالک: {name}',
     unknownOwner: 'نامعلوم مالک',
-    viewOnMap: 'گوگل میپس پر دیکھیں',
+    viewOnMap: 'اوپن اسٹریٹ میپ پر دیکھیں',
     approvedToast: '{name} منظور ہو گئی',
     rejectedToast: '{name} مسترد ہو گئی',
     revokedToast: '{name} کی منظوری واپس',

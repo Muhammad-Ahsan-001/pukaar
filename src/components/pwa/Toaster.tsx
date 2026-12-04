@@ -1,16 +1,19 @@
 import clsx from 'clsx'
 import {
-  Bell, BellRing, ChevronLeft, ChevronRight, CircleCheck, CircleX, Info, TriangleAlert, X, type LucideIcon,
+  Bell, BellRing, ChevronLeft, ChevronRight, CircleCheck, CircleX, Info, MessageCircleHeart, Sparkles, TriangleAlert,
+  X, type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { CATEGORY_META } from '../../lib/categories'
+import { CATEGORY_META, MODULE_META } from '../../lib/categories'
+import { isDisguised, onDisguiseChange } from '../../lib/disguise'
 import { useI18n } from '../../lib/i18n'
 import { onForegroundMessage } from '../../lib/push'
 import { ASSIGNMENT_META, STATUS_META } from '../../lib/status'
 import { dismissToast, holdToast, toast, useToasts, type Toast, type ToastTone } from './toast'
 
-const BRAND = '#0f766e'
+/** brand-700 (src/index.css token) — the one accent */
+const BRAND = '#B44D20'
 
 const TONE: Record<ToastTone, { color: string; icon: LucideIcon }> = {
   info: { color: BRAND, icon: Info },
@@ -33,13 +36,41 @@ function pushTypeMeta(type: string | null): { icon: LucideIcon; color: string; t
       return { icon: STATUS_META.verified.icon, color: STATUS_META.verified.color, titleKey: 'pwa.typeVerified', urgent: false }
     case 'status_change':
       return { icon: STATUS_META.in_progress.icon, color: STATUS_META.in_progress.color, titleKey: 'pwa.typeStatusChange', urgent: false }
+    case 'sos_alert':
+      return { icon: MODULE_META.sos.icon, color: MODULE_META.sos.color, titleKey: 'pwa.typeSosAlert', urgent: true }
+    case 'sos_logged':
+      return { icon: MODULE_META.sos.icon, color: MODULE_META.sos.color, titleKey: 'pwa.typeSosLogged', urgent: false }
+    case 'new_info':
+      return { icon: Sparkles, color: BRAND, titleKey: 'pwa.typeNewInfo', urgent: true }
+    case 'escalation':
+      return { icon: BellRing, color: ASSIGNMENT_META.alerted.color, titleKey: 'pwa.typeEscalation', urgent: true }
+    case 'blood_request':
+      return { icon: MODULE_META.blood.icon, color: MODULE_META.blood.color, titleKey: 'pwa.typeBloodRequest', urgent: true }
+    case 'blood_update':
+      return { icon: MODULE_META.blood.icon, color: MODULE_META.blood.color, titleKey: 'pwa.typeBloodUpdate', urgent: false }
+    case 'donor_request':
+      return { icon: MODULE_META.blood.icon, color: MODULE_META.blood.color, titleKey: 'pwa.typeDonorRequest', urgent: true }
+    case 'medicine_request':
+      return { icon: MODULE_META.medicine.icon, color: MODULE_META.medicine.color, titleKey: 'pwa.typeMedicineRequest', urgent: true }
+    case 'medicine_reply':
+      return { icon: MODULE_META.medicine.icon, color: MODULE_META.medicine.color, titleKey: 'pwa.typeMedicineReply', urgent: false }
+    case 'reservation':
+      return { icon: MODULE_META.medicine.icon, color: MODULE_META.medicine.color, titleKey: 'pwa.typeReservation', urgent: false }
+    case 'hamdard_followup':
+      return { icon: MessageCircleHeart, color: MODULE_META.hamdard.color, titleKey: 'pwa.typeHamdardFollowup', urgent: false }
     default:
       return { icon: Bell, color: BRAND, titleKey: 'pwa.newAlert', urgent: false }
   }
 }
 
 function vibrate(pattern: number[]) {
+  if (isDisguised()) return // disguise mode: nothing may buzz
   try { navigator.vibrate?.(pattern) } catch { /* not supported */ }
+}
+
+/** Disguise mode (W7 state) as a React value. */
+function useDisguised(): boolean {
+  return useSyncExternalStore(onDisguiseChange, isDisguised, () => false)
 }
 
 /**
@@ -49,16 +80,18 @@ function vibrate(pattern: number[]) {
 export function Toaster() {
   const toasts = useToasts()
   const { t } = useI18n()
-  // SOS is a silent, discreet screen: no toast may pop up or buzz there (an attacker could see / feel it)
-  const quiet = useLocation().pathname.startsWith('/sos')
+  // SOS is a silent, discreet screen and disguise mode is a black screen: no toast may pop up or buzz there
+  // (an attacker could see / feel it)
+  const disguised = useDisguised()
+  const quiet = useLocation().pathname.startsWith('/sos') || disguised
   const tRef = useRef(t)
   useEffect(() => { tRef.current = t }, [t])
 
   // While the app is visible the SW shows no system notification — surface the push here instead.
   useEffect(() => onForegroundMessage((m) => {
-    if (window.location.pathname.startsWith('/sos')) return
+    if (window.location.pathname.startsWith('/app/sos') || isDisguised()) return
     // the dashboard shows its own banner + beep for new cases (realtime); avoid a second toast there
-    if (m.type === 'new_assignment' && window.location.pathname.startsWith('/dashboard')) return
+    if (m.type === 'new_assignment' && window.location.pathname.startsWith('/app/dashboard')) return
     const meta = pushTypeMeta(m.type)
     toast({
       title: m.title || tRef.current(meta.titleKey),

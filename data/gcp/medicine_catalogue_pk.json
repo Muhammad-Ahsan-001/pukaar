@@ -1,0 +1,1448 @@
+[
+  {
+    "brand": "Panadol",
+    "generic": "Paracetamol",
+    "strength": "500 mg",
+    "form": "tablet",
+    "therapeutic_class": "Analgesic / Antipyretic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 500,
+      "max": 650
+    },
+    "same_salt_alternatives": [
+      "Calpol",
+      "Disprol",
+      "Para",
+      "Febrol"
+    ],
+    "urdu_name": "پیناڈول"
+  },
+  {
+    "brand": "Panadol Extra",
+    "generic": "Paracetamol + Caffeine",
+    "strength": "500 mg / 65 mg",
+    "form": "tablet",
+    "therapeutic_class": "Analgesic / Antipyretic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 600,
+      "max": 800
+    },
+    "same_salt_alternatives": [
+      "Extradol",
+      "Febrol Extra"
+    ],
+    "urdu_name": "پیناڈول ایکسٹرا"
+  },
+  {
+    "brand": "Calpol",
+    "generic": "Paracetamol",
+    "strength": "120 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Analgesic / Antipyretic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 110,
+      "max": 160
+    },
+    "same_salt_alternatives": [
+      "Panadol Suspension",
+      "Febrol Syrup",
+      "Disprol Syrup"
+    ],
+    "urdu_name": "کیلپول"
+  },
+  {
+    "brand": "Brufen",
+    "generic": "Ibuprofen",
+    "strength": "400 mg",
+    "form": "tablet",
+    "therapeutic_class": "Non-Steroidal Anti-Inflammatory Drug (NSAID)",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 600
+    },
+    "same_salt_alternatives": [
+      "Profid",
+      "Advil",
+      "Artofen"
+    ],
+    "urdu_name": "بروفین"
+  },
+  {
+    "brand": "Brufen DS",
+    "generic": "Ibuprofen",
+    "strength": "200 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Non-Steroidal Anti-Inflammatory Drug (NSAID)",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 140,
+      "max": 200
+    },
+    "same_salt_alternatives": [
+      "Profid Suspension",
+      "Artofen Syrup"
+    ],
+    "urdu_name": "بروفین ڈی ایس"
+  },
+  {
+    "brand": "Ponstan Forte",
+    "generic": "Mefenamic Acid",
+    "strength": "500 mg",
+    "form": "tablet",
+    "therapeutic_class": "NSAID / Analgesic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 400,
+      "max": 550
+    },
+    "same_salt_alternatives": [
+      "Dolfen",
+      "Mefnac",
+      "Fenamic"
+    ],
+    "urdu_name": "پونسٹان فورٹ"
+  },
+  {
+    "brand": "Disprin",
+    "generic": "Aspirin (Soluble)",
+    "strength": "300 mg",
+    "form": "tablet",
+    "therapeutic_class": "Analgesic / Antiplatelet",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 250,
+      "max": 350
+    },
+    "same_salt_alternatives": [
+      "Ascard",
+      "Solprin"
+    ],
+    "urdu_name": "ڈسپرین"
+  },
+  {
+    "brand": "Caflam",
+    "generic": "Diclofenac Potassium",
+    "strength": "50 mg",
+    "form": "tablet",
+    "therapeutic_class": "NSAID",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 350,
+      "max": 480
+    },
+    "same_salt_alternatives": [
+      "Dicloran",
+      "Voltral",
+      "Actifast"
+    ],
+    "urdu_name": "کیفلام"
+  },
+  {
+    "brand": "Voltaren",
+    "generic": "Diclofenac Sodium",
+    "strength": "50 mg",
+    "form": "tablet",
+    "therapeutic_class": "NSAID",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 400,
+      "max": 550
+    },
+    "same_salt_alternatives": [
+      "Dicloran SR",
+      "Voltral",
+      "Voren"
+    ],
+    "urdu_name": "وولٹارین"
+  },
+  {
+    "brand": "Nuberol Forte",
+    "generic": "Paracetamol + Orphenadrine Citrate",
+    "strength": "650 mg / 50 mg",
+    "form": "tablet",
+    "therapeutic_class": "Skeletal Muscle Relaxant / Analgesic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 320,
+      "max": 450
+    },
+    "same_salt_alternatives": [
+      "Muscadol",
+      "Orphenadol",
+      "Relaxol"
+    ],
+    "urdu_name": "نوبیرول فورٹ"
+  },
+  {
+    "brand": "Synflex",
+    "generic": "Naproxen Sodium",
+    "strength": "550 mg",
+    "form": "tablet",
+    "therapeutic_class": "NSAID",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 550,
+      "max": 750
+    },
+    "same_salt_alternatives": [
+      "Naxen",
+      "Aleve",
+      "Proxen"
+    ],
+    "urdu_name": "سنفلیکس"
+  },
+  {
+    "brand": "Tramal",
+    "generic": "Tramadol Hydrochloride",
+    "strength": "50 mg",
+    "form": "capsule",
+    "therapeutic_class": "Opioid Analgesic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 350,
+      "max": 500
+    },
+    "same_salt_alternatives": [
+      "Tramacet",
+      "Tradol",
+      "S idol"
+    ],
+    "urdu_name": "ٹرامال"
+  },
+  {
+    "brand": "Augmentin 625mg",
+    "generic": "Amoxicillin + Clavulanic Acid",
+    "strength": "500 mg / 125 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antibiotic (Penicillin combination)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 320,
+      "max": 450
+    },
+    "same_salt_alternatives": [
+      "Curam",
+      "Klavox",
+      "Amoxi-Clav",
+      "Fleming"
+    ],
+    "urdu_name": "اگمنٹن"
+  },
+  {
+    "brand": "Augmentin 1g",
+    "generic": "Amoxicillin + Clavulanic Acid",
+    "strength": "875 mg / 125 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antibiotic (Penicillin combination)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 620
+    },
+    "same_salt_alternatives": [
+      "Curam",
+      "Klavox",
+      "Fleming",
+      "Calvam"
+    ],
+    "urdu_name": "اگمنٹن ون گرام"
+  },
+  {
+    "brand": "Augmentin DS Suspension",
+    "generic": "Amoxicillin + Clavulanic Acid",
+    "strength": "312.5 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antibiotic (Penicillin combination)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 280,
+      "max": 380
+    },
+    "same_salt_alternatives": [
+      "Curam Syrup",
+      "Klavox DS",
+      "Amiclav"
+    ],
+    "urdu_name": "اگمنٹن ڈی ایس"
+  },
+  {
+    "brand": "Velosef",
+    "generic": "Cephradine",
+    "strength": "500 mg",
+    "form": "capsule",
+    "therapeutic_class": "Antibiotic (First-Gen Cephalosporin)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 580
+    },
+    "same_salt_alternatives": [
+      "Abbcott",
+      "Cefra",
+      "Veracef"
+    ],
+    "urdu_name": "ویلوسیف"
+  },
+  {
+    "brand": "Velosef Suspension",
+    "generic": "Cephradine",
+    "strength": "250 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antibiotic (First-Gen Cephalosporin)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 240,
+      "max": 340
+    },
+    "same_salt_alternatives": [
+      "Cefra Susp",
+      "Eskacef Susp"
+    ],
+    "urdu_name": "ویلوسیف شربت"
+  },
+  {
+    "brand": "Flagyl",
+    "generic": "Metronidazole",
+    "strength": "400 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antiprotozoal / Antibacterial",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 600,
+      "max": 800
+    },
+    "same_salt_alternatives": [
+      "Metrozine",
+      "Entamizole",
+      "Amebex"
+    ],
+    "urdu_name": "فلیجل"
+  },
+  {
+    "brand": "Flagyl Suspension",
+    "generic": "Metronidazole Benzoyl",
+    "strength": "200 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antiprotozoal / Antibacterial",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 110,
+      "max": 160
+    },
+    "same_salt_alternatives": [
+      "Metrozine Susp",
+      "Amebex Susp"
+    ],
+    "urdu_name": "فلیجل شربت"
+  },
+  {
+    "brand": "Ciproxin",
+    "generic": "Ciprofloxacin",
+    "strength": "500 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antibiotic (Fluoroquinolone)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 400,
+      "max": 550
+    },
+    "same_salt_alternatives": [
+      "Novidat",
+      "Mercip",
+      "Ciprolet",
+      "Bactiquin"
+    ],
+    "urdu_name": "سِپروکسن"
+  },
+  {
+    "brand": "Azomax",
+    "generic": "Azithromycin",
+    "strength": "500 mg",
+    "form": "capsule",
+    "therapeutic_class": "Antibiotic (Macrolide)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 650
+    },
+    "same_salt_alternatives": [
+      "Zithromax",
+      "Azitma",
+      "Macrozit"
+    ],
+    "urdu_name": "ایزومیکس"
+  },
+  {
+    "brand": "Klaricid",
+    "generic": "Clarithromycin",
+    "strength": "500 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antibiotic (Macrolide)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 950,
+      "max": 1300
+    },
+    "same_salt_alternatives": [
+      "Claritek",
+      "Claricin",
+      "Clariwest"
+    ],
+    "urdu_name": "کلیریکیڈ"
+  },
+  {
+    "brand": "Klaricid Suspension",
+    "generic": "Clarithromycin",
+    "strength": "125 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antibiotic (Macrolide)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 480,
+      "max": 650
+    },
+    "same_salt_alternatives": [
+      "Claritek Suspension",
+      "Rithmo Susp"
+    ],
+    "urdu_name": "کلیریکیڈ شربت"
+  },
+  {
+    "brand": "Moxiget",
+    "generic": "Moxifloxacin",
+    "strength": "400 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antibiotic (Fluoroquinolone)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 650,
+      "max": 900
+    },
+    "same_salt_alternatives": [
+      "Avelox",
+      "Moxin",
+      "Floxsafe"
+    ],
+    "urdu_name": "موکسیگیٹ"
+  },
+  {
+    "brand": "Rocephin",
+    "generic": "Ceftriaxone Sodium",
+    "strength": "1 g",
+    "form": "injection",
+    "therapeutic_class": "Antibiotic (Third-Gen Cephalosporin)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 650
+    },
+    "same_salt_alternatives": [
+      "Oxidil",
+      "Zone",
+      "Saftriax",
+      "Epicephin"
+    ],
+    "urdu_name": "روسیفن"
+  },
+  {
+    "brand": "Leflox",
+    "generic": "Levofloxacin",
+    "strength": "500 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antibiotic (Fluoroquinolone)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 580
+    },
+    "same_salt_alternatives": [
+      "Cravit",
+      "Levomac",
+      "Tavanic"
+    ],
+    "urdu_name": "لی فلوکس"
+  },
+  {
+    "brand": "Vibramycin",
+    "generic": "Doxycycline",
+    "strength": "100 mg",
+    "form": "capsule",
+    "therapeutic_class": "Antibiotic (Tetracycline)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 180,
+      "max": 260
+    },
+    "same_salt_alternatives": [
+      "Doxycap",
+      "Tetradox",
+      "Doxylar"
+    ],
+    "urdu_name": "وائبرامائیسین"
+  },
+  {
+    "brand": "Entamizole DS",
+    "generic": "Diloxanide Furoate + Metronidazole",
+    "strength": "500 mg / 400 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antiamoebic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 320,
+      "max": 450
+    },
+    "same_salt_alternatives": [
+      "Dilmet",
+      "Flagentyl",
+      "Amiclor"
+    ],
+    "urdu_name": "انٹامیزول ڈی ایس"
+  },
+  {
+    "brand": "Risek 20mg",
+    "generic": "Omeprazole",
+    "strength": "20 mg",
+    "form": "capsule",
+    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 340,
+      "max": 460
+    },
+    "same_salt_alternatives": [
+      "Omega",
+      "Omeper",
+      "Losec",
+      "Proloc"
+    ],
+    "urdu_name": "رائزک ۲۰ ایم جی"
+  },
+  {
+    "brand": "Risek 40mg",
+    "generic": "Omeprazole",
+    "strength": "40 mg",
+    "form": "capsule",
+    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 520,
+      "max": 700
+    },
+    "same_salt_alternatives": [
+      "Omega 40",
+      "Omeper 40",
+      "Proton"
+    ],
+    "urdu_name": "رائزک ۴۰ ایم جی"
+  },
+  {
+    "brand": "Risek Insta",
+    "generic": "Omeprazole + Sodium Bicarbonate",
+    "strength": "20 mg / 1680 mg",
+    "form": "sachet",
+    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 650,
+      "max": 850
+    },
+    "same_salt_alternatives": [
+      "Insta",
+      "Omep-Sachet",
+      "Zegerid"
+    ],
+    "urdu_name": "رائزک انسٹا"
+  },
+  {
+    "brand": "Nexum",
+    "generic": "Esomeprazole Magnesium",
+    "strength": "40 mg",
+    "form": "tablet",
+    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 480,
+      "max": 650
+    },
+    "same_salt_alternatives": [
+      "Nexium",
+      "Esomax",
+      "Eso",
+      "Esita"
+    ],
+    "urdu_name": "نیکسم"
+  },
+  {
+    "brand": "Controloc",
+    "generic": "Pantoprazole",
+    "strength": "40 mg",
+    "form": "tablet",
+    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 620
+    },
+    "same_salt_alternatives": [
+      "Zopent",
+      "Pantop",
+      "Protium"
+    ],
+    "urdu_name": "کنٹرولوک"
+  },
+  {
+    "brand": "Gaviscon Liquid",
+    "generic": "Sodium Alginate + Sodium Bicarbonate + Calcium Carbonate",
+    "strength": "500 mg / 267 mg / 160 mg per 10 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antacid / Reflux Suppressant",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 240,
+      "max": 320
+    },
+    "same_salt_alternatives": [
+      "Algicon",
+      "Gastrocil"
+    ],
+    "urdu_name": "گیوسکان مائع"
+  },
+  {
+    "brand": "Gaviscon Tablets",
+    "generic": "Sodium Alginate + Sodium Bicarbonate",
+    "strength": "250 mg / 133.5 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antacid / Reflux Suppressant",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 280,
+      "max": 390
+    },
+    "same_salt_alternatives": [
+      "Algicon Chewable"
+    ],
+    "urdu_name": "گیوسکان گولیاں"
+  },
+  {
+    "brand": "Motilium",
+    "generic": "Domperidone",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "Prokinetic / Antiemetic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 400,
+      "max": 540
+    },
+    "same_salt_alternatives": [
+      "Don-A",
+      "Domi",
+      "Pelton"
+    ],
+    "urdu_name": "موٹیلیم"
+  },
+  {
+    "brand": "Motilium Suspension",
+    "generic": "Domperidone",
+    "strength": "1 mg / 1 ml",
+    "form": "syrup",
+    "therapeutic_class": "Prokinetic / Antiemetic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 140,
+      "max": 200
+    },
+    "same_salt_alternatives": [
+      "Don-A Suspension",
+      "Domi Syrup"
+    ],
+    "urdu_name": "موٹیلیم شربت"
+  },
+  {
+    "brand": "Gravinate",
+    "generic": "Dimenhydrinate",
+    "strength": "50 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antiemetic / Antihistamine",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 350,
+      "max": 480
+    },
+    "same_salt_alternatives": [
+      "Dramamine",
+      "Dimenate",
+      "Vomitex"
+    ],
+    "urdu_name": "گریونیٹ"
+  },
+  {
+    "brand": "Gravinate Syrup",
+    "generic": "Dimenhydrinate",
+    "strength": "15 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antiemetic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 110,
+      "max": 160
+    },
+    "same_salt_alternatives": [
+      "Dramamine Syrup",
+      "Emetrol"
+    ],
+    "urdu_name": "گریونیٹ شربت"
+  },
+  {
+    "brand": "Duspatalin",
+    "generic": "Mebeverine Hydrochloride",
+    "strength": "135 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antispasmodic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 580
+    },
+    "same_salt_alternatives": [
+      "Colospa",
+      "Mebalon",
+      "Colofac"
+    ],
+    "urdu_name": "ڈسپاٹالین"
+  },
+  {
+    "brand": "Librax",
+    "generic": "Chlordiazepoxide + Clidinium Bromide",
+    "strength": "5 mg / 2.5 mg",
+    "form": "tablet",
+    "therapeutic_class": "Gastrointestinal Antispasmodic / Anxiolytic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 320,
+      "max": 450
+    },
+    "same_salt_alternatives": [
+      "Brax",
+      "Normaxin",
+      "Clindex"
+    ],
+    "urdu_name": "لیبریکس"
+  },
+  {
+    "brand": "Duphalac",
+    "generic": "Lactulose",
+    "strength": "3.33 g / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Osmotic Laxative",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 350,
+      "max": 480
+    },
+    "same_salt_alternatives": [
+      "Lilac",
+      "Evalac",
+      "Laxulose"
+    ],
+    "urdu_name": "ڈوفالیک"
+  },
+  {
+    "brand": "Imodium",
+    "generic": "Loperamide Hydrochloride",
+    "strength": "2 mg",
+    "form": "capsule",
+    "therapeutic_class": "Antidiarrheal",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 280,
+      "max": 380
+    },
+    "same_salt_alternatives": [
+      "Lopex",
+      "Diarid",
+      "Motil"
+    ],
+    "urdu_name": "ایموڈیم"
+  },
+  {
+    "brand": "Mucaine",
+    "generic": "Oxethazaine + Aluminium Hydroxide + Magnesium Hydroxide",
+    "strength": "10 mg / 291 mg / 98 mg per 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antacid with Local Anaesthetic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 170,
+      "max": 240
+    },
+    "same_salt_alternatives": [
+      "Mucogel",
+      "Polycrol"
+    ],
+    "urdu_name": "میوکین"
+  },
+  {
+    "brand": "Hydryllin",
+    "generic": "Aminophylline + Diphenhydramine + Ammonium Chloride",
+    "strength": "32 mg / 8 mg / 30 mg per 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Cough Expectorant / Bronchodilator",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 120,
+      "max": 180
+    },
+    "same_salt_alternatives": [
+      "Broncholin",
+      "Pulmofor"
+    ],
+    "urdu_name": "ہائیڈریلین"
+  },
+  {
+    "brand": "Glucophage 500mg",
+    "generic": "Metformin Hydrochloride",
+    "strength": "500 mg",
+    "form": "tablet",
+    "therapeutic_class": "Biguanide (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 250,
+      "max": 350
+    },
+    "same_salt_alternatives": [
+      "Neodipar",
+      "Diaformin",
+      "Metfor"
+    ],
+    "urdu_name": "گلوکوفاج ۵۰۰ ایم جی"
+  },
+  {
+    "brand": "Glucophage 1000mg",
+    "generic": "Metformin Hydrochloride",
+    "strength": "1000 mg",
+    "form": "tablet",
+    "therapeutic_class": "Biguanide (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 580
+    },
+    "same_salt_alternatives": [
+      "Neodipar",
+      "Diaformin",
+      "Glucomet"
+    ],
+    "urdu_name": "گلوکوفاج ۱۰۰۰ ایم جی"
+  },
+  {
+    "brand": "Getryl 2mg",
+    "generic": "Glimepiride",
+    "strength": "2 mg",
+    "form": "tablet",
+    "therapeutic_class": "Sulfonylurea (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 280,
+      "max": 390
+    },
+    "same_salt_alternatives": [
+      "Amaryl",
+      "Diaryl",
+      "Glem"
+    ],
+    "urdu_name": "گیٹریل ۲ ایم جی"
+  },
+  {
+    "brand": "Getryl 4mg",
+    "generic": "Glimepiride",
+    "strength": "4 mg",
+    "form": "tablet",
+    "therapeutic_class": "Sulfonylurea (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 580
+    },
+    "same_salt_alternatives": [
+      "Amaryl",
+      "Diaryl",
+      "Glicron"
+    ],
+    "urdu_name": "گیٹریل ۴ ایم جی"
+  },
+  {
+    "brand": "Galvus Met",
+    "generic": "Vildagliptin + Metformin Hydrochloride",
+    "strength": "50 mg / 850 mg",
+    "form": "tablet",
+    "therapeutic_class": "DPP-4 Inhibitor + Biguanide Combination",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 950,
+      "max": 1350
+    },
+    "same_salt_alternatives": [
+      "Vildaglip Met",
+      "Vilget Met",
+      "Jalra-M"
+    ],
+    "urdu_name": "گیلووس میٹ"
+  },
+  {
+    "brand": "Januvia",
+    "generic": "Sitagliptin Phosphate",
+    "strength": "100 mg",
+    "form": "tablet",
+    "therapeutic_class": "DPP-4 Inhibitor (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 1400,
+      "max": 1900
+    },
+    "same_salt_alternatives": [
+      "Sitaglu",
+      "Tagip",
+      "Zita"
+    ],
+    "urdu_name": "جنوویا"
+  },
+  {
+    "brand": "Jardiance",
+    "generic": "Empagliflozin",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "SGLT2 Inhibitor (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 1600,
+      "max": 2200
+    },
+    "same_salt_alternatives": [
+      "Empa",
+      "Emflozin",
+      "Gliflo"
+    ],
+    "urdu_name": "جارڈیئنس"
+  },
+  {
+    "brand": "Mixtard 30 HM Penfill",
+    "generic": "Human Insulin (Biphasic Isophane)",
+    "strength": "100 IU / ml",
+    "form": "injection",
+    "therapeutic_class": "Insulin / Antidiabetic",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 950,
+      "max": 1300
+    },
+    "same_salt_alternatives": [
+      "Humulin 70/30",
+      "Insuget 70/30"
+    ],
+    "urdu_name": "مکسٹارڈ"
+  },
+  {
+    "brand": "Lantus SoloStar",
+    "generic": "Insulin Glargine",
+    "strength": "100 IU / ml",
+    "form": "injection",
+    "therapeutic_class": "Long-Acting Insulin Analog",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 2500,
+      "max": 3300
+    },
+    "same_salt_alternatives": [
+      "Basalog",
+      "Glaritus"
+    ],
+    "urdu_name": "لینٹس"
+  },
+  {
+    "brand": "Diamicron MR",
+    "generic": "Gliclazide",
+    "strength": "60 mg",
+    "form": "tablet",
+    "therapeutic_class": "Sulfonylurea (Antidiabetic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 600,
+      "max": 820
+    },
+    "same_salt_alternatives": [
+      "Glicron",
+      "Diapro MR",
+      "Diabor"
+    ],
+    "urdu_name": "ڈائیمائیکرون"
+  },
+  {
+    "brand": "Norvasc 5mg",
+    "generic": "Amlodipine Besylate",
+    "strength": "5 mg",
+    "form": "tablet",
+    "therapeutic_class": "Calcium Channel Blocker (Antihypertensive)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 380,
+      "max": 520
+    },
+    "same_salt_alternatives": [
+      "Amcard",
+      "Softvasc",
+      "Lodipin"
+    ],
+    "urdu_name": "نورواسک ۵ ایم جی"
+  },
+  {
+    "brand": "Norvasc 10mg",
+    "generic": "Amlodipine Besylate",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "Calcium Channel Blocker (Antihypertensive)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 580,
+      "max": 780
+    },
+    "same_salt_alternatives": [
+      "Amcard",
+      "Softvasc",
+      "Amlodac"
+    ],
+    "urdu_name": "نورواسک ۱۰ ایم جی"
+  },
+  {
+    "brand": "Tenormin",
+    "generic": "Atenolol",
+    "strength": "50 mg",
+    "form": "tablet",
+    "therapeutic_class": "Beta-Blocker (Antihypertensive)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 220,
+      "max": 320
+    },
+    "same_salt_alternatives": [
+      "Ateno",
+      "Cardiomin",
+      "Tenolol"
+    ],
+    "urdu_name": "ٹینورمین"
+  },
+  {
+    "brand": "Loprin",
+    "generic": "Aspirin (Low Dose)",
+    "strength": "75 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antiplatelet / Antithrombotic",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 140,
+      "max": 210
+    },
+    "same_salt_alternatives": [
+      "Ascard",
+      "Cardiprin",
+      "Asaphen"
+    ],
+    "urdu_name": "لوپرین"
+  },
+  {
+    "brand": "Concor 2.5mg",
+    "generic": "Bisoprolol Fumarate",
+    "strength": "2.5 mg",
+    "form": "tablet",
+    "therapeutic_class": "Beta-Blocker (Antihypertensive)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 320,
+      "max": 450
+    },
+    "same_salt_alternatives": [
+      "Bizocor",
+      "Cardicor",
+      "Bisocard"
+    ],
+    "urdu_name": "کونکور ۲.۵ ایم جی"
+  },
+  {
+    "brand": "Concor 5mg",
+    "generic": "Bisoprolol Fumarate",
+    "strength": "5 mg",
+    "form": "tablet",
+    "therapeutic_class": "Beta-Blocker (Antihypertensive)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 620
+    },
+    "same_salt_alternatives": [
+      "Bizocor",
+      "Cardicor",
+      "Bisoprol"
+    ],
+    "urdu_name": "کونکور ۵ ایم جی"
+  },
+  {
+    "brand": "Exforge",
+    "generic": "Amlodipine + Valsartan",
+    "strength": "5 mg / 80 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antihypertensive Combination",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 950,
+      "max": 1350
+    },
+    "same_salt_alternatives": [
+      "Valam",
+      "Amlo-Val",
+      "X-Forge"
+    ],
+    "urdu_name": "ایکسفورج"
+  },
+  {
+    "brand": "Angisid",
+    "generic": "Glyceryl Trinitrate (Nitroglycerin)",
+    "strength": "0.5 mg",
+    "form": "tablet",
+    "therapeutic_class": "Nitrate Vasodilator / Antianginal",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 180,
+      "max": 260
+    },
+    "same_salt_alternatives": [
+      "Cardnit",
+      "Nitrostat",
+      "Nitrogard"
+    ],
+    "urdu_name": "اینجیسیڈ"
+  },
+  {
+    "brand": "Lipiget",
+    "generic": "Atorvastatin Calcium",
+    "strength": "20 mg",
+    "form": "tablet",
+    "therapeutic_class": "HMG-CoA Reductase Inhibitor (Statin)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 480,
+      "max": 650
+    },
+    "same_salt_alternatives": [
+      "Lipitor",
+      "Atocor",
+      "Torva"
+    ],
+    "urdu_name": "لپیگیٹ"
+  },
+  {
+    "brand": "Xplendid",
+    "generic": "Rosuvastatin Calcium",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "HMG-CoA Reductase Inhibitor (Statin)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 590
+    },
+    "same_salt_alternatives": [
+      "Crestor",
+      "Rovista",
+      "Rosuvas"
+    ],
+    "urdu_name": "ایکسپلینڈڈ"
+  },
+  {
+    "brand": "Cozaar",
+    "generic": "Losartan Potassium",
+    "strength": "50 mg",
+    "form": "tablet",
+    "therapeutic_class": "Angiotensin II Receptor Blocker (ARB)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 380,
+      "max": 540
+    },
+    "same_salt_alternatives": [
+      "Ezor",
+      "Losar",
+      "Sortan"
+    ],
+    "urdu_name": "کوزار"
+  },
+  {
+    "brand": "Capoten",
+    "generic": "Captopril",
+    "strength": "25 mg",
+    "form": "tablet",
+    "therapeutic_class": "ACE Inhibitor (Antihypertensive)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 250,
+      "max": 360
+    },
+    "same_salt_alternatives": [
+      "Capril",
+      "Tensopril"
+    ],
+    "urdu_name": "کیپوٹین"
+  },
+  {
+    "brand": "Ventolin Inhaler",
+    "generic": "Salbutamol (Albuterol)",
+    "strength": "100 mcg / dose",
+    "form": "inhaler",
+    "therapeutic_class": "Short-Acting Beta-2 Agonist (Bronchodilator)",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 280,
+      "max": 380
+    },
+    "same_salt_alternatives": [
+      "Asthalin Inhaler",
+      "Aerolin Inhaler"
+    ],
+    "urdu_name": "وینٹولین انہیلر"
+  },
+  {
+    "brand": "Ventolin Syrup",
+    "generic": "Salbutamol",
+    "strength": "2 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Bronchodilator",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 90,
+      "max": 140
+    },
+    "same_salt_alternatives": [
+      "Aerolin Syrup",
+      "Asthalin Syrup",
+      "Ventoril"
+    ],
+    "urdu_name": "وینٹولین شربت"
+  },
+  {
+    "brand": "Seretide Evohaler",
+    "generic": "Fluticasone Propionate + Salmeterol",
+    "strength": "125 mcg / 25 mcg",
+    "form": "inhaler",
+    "therapeutic_class": "Corticosteroid + LABA (Antiasthmatic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 1200,
+      "max": 1650
+    },
+    "same_salt_alternatives": [
+      "Flutiform",
+      "Advair Evohaler",
+      "Inhalex Plus"
+    ],
+    "urdu_name": "سیریٹائیڈ انہیلر"
+  },
+  {
+    "brand": "Montiget 10mg",
+    "generic": "Montelukast Sodium",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "Leukotriene Receptor Antagonist (Antiasthmatic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 450,
+      "max": 620
+    },
+    "same_salt_alternatives": [
+      "Singulair",
+      "Myteka",
+      "Monkast"
+    ],
+    "urdu_name": "مونٹیگیٹ ۱۰ ایم جی"
+  },
+  {
+    "brand": "Montiget 4mg Paediatric",
+    "generic": "Montelukast Sodium",
+    "strength": "4 mg",
+    "form": "sachet",
+    "therapeutic_class": "Leukotriene Receptor Antagonist (Antiasthmatic)",
+    "rx_required": true,
+    "typical_price_pkr": {
+      "min": 420,
+      "max": 580
+    },
+    "same_salt_alternatives": [
+      "Singulair Paediatric",
+      "Myteka Sachet"
+    ],
+    "urdu_name": "مونٹیگیٹ ساشے"
+  },
+  {
+    "brand": "Zyrtec",
+    "generic": "Cetirizine Dihydrochloride",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antihistamine",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 250,
+      "max": 360
+    },
+    "same_salt_alternatives": [
+      "Rigix",
+      "T-Day",
+      "Cetriz"
+    ],
+    "urdu_name": "زائرٹیک"
+  },
+  {
+    "brand": "Rigix",
+    "generic": "Cetirizine Dihydrochloride",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antihistamine",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 220,
+      "max": 320
+    },
+    "same_salt_alternatives": [
+      "Zyrtec",
+      "T-Day",
+      "Cetzin"
+    ],
+    "urdu_name": "رجیکس"
+  },
+  {
+    "brand": "Rigix Syrup",
+    "generic": "Cetirizine Dihydrochloride",
+    "strength": "5 mg / 5 ml",
+    "form": "syrup",
+    "therapeutic_class": "Antihistamine",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 130,
+      "max": 190
+    },
+    "same_salt_alternatives": [
+      "Zyrtec Syrup",
+      "Cetriz Syrup"
+    ],
+    "urdu_name": "رجیکس شربت"
+  },
+  {
+    "brand": "Kestine",
+    "generic": "Ebastine",
+    "strength": "10 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antihistamine",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 380,
+      "max": 520
+    },
+    "same_salt_alternatives": [
+      "Ebast",
+      "Evast",
+      "Ebatin"
+    ],
+    "urdu_name": "کیسٹین"
+  },
+  {
+    "brand": "Fexet",
+    "generic": "Fexofenadine Hydrochloride",
+    "strength": "120 mg",
+    "form": "tablet",
+    "therapeutic_class": "Antihistamine",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 350,
+      "max": 480
+    },
+    "same_salt_alternatives": [
+      "Telfast",
+      "Fexofed",
+      "Fexo"
+    ],
+    "urdu_name": "فیکسٹ"
+  },
+  {
+    "brand": "Nimkol",
+    "generic": "Oral Rehydration Salts (WHO Formula)",
+    "strength": "27.9 g / sachet",
+    "form": "sachet",
+    "therapeutic_class": "Electrolyte Replenisher / ORS",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 180,
+      "max": 260
+    },
+    "same_salt_alternatives": [
+      "Pedialyte",
+      "Hydrasol",
+      "Electrolyte ORS"
+    ],
+    "urdu_name": "نمکول"
+  },
+  {
+    "brand": "Surbex-Z",
+    "generic": "Zinc + Vitamin B-Complex + Vitamin C + Vitamin E",
+    "strength": "Standard high-potency formula",
+    "form": "tablet",
+    "therapeutic_class": "Multivitamin with Zinc",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 320,
+      "max": 450
+    },
+    "same_salt_alternatives": [
+      "Theragran-M",
+      "Enervit-Z",
+      "Becozinc"
+    ],
+    "urdu_name": "سربیکس زی"
+  },
+  {
+    "brand": "CAC-1000 Plus",
+    "generic": "Calcium Lactate Gluconate + Calcium Carbonate + Vitamin C + Vitamin D3",
+    "strength": "1000 mg Calcium equivalent + 1000 mg Vit C",
+    "form": "tablet",
+    "therapeutic_class": "Calcium Supplement / Multivitamin",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 350,
+      "max": 490
+    },
+    "same_salt_alternatives": [
+      "Calcee",
+      "Cal-C-Vita",
+      "Vitacal"
+    ],
+    "urdu_name": "سی اے سی ۱۰۰۰ پلس"
+  },
+  {
+    "brand": "Vigantol",
+    "generic": "Cholecalciferol (Vitamin D3)",
+    "strength": "20,000 IU / ml",
+    "form": "drops",
+    "therapeutic_class": "Vitamin D Analogue",
+    "rx_required": false,
+    "typical_price_pkr": {
+      "min": 240,
+      "max": 330
+    },
+    "same_salt_alternatives": [
+      "Sunny D Drops",
+      "D-Sol Drops",
+      "Indrop-D"
+    ],
+    "urdu_name": "ویگانٹول قطرے"
+  }
+]

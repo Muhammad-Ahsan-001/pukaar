@@ -1,7 +1,7 @@
 {
   "welcome": {
-    "ur": "السلام علیکم! آواز میں خوش آمدید۔ اپنے محلے کا کوئی بھی مسئلہ بول کر بتائیں، ہم اسے صحیح ادارے تک پہنچائیں گے۔",
-    "en": "Welcome to Awaaz. Tell us about any problem in your area just by speaking, and we will alert the right people."
+    "ur": "السلام علیکم! پکار میں خوش آمدید۔ کوئی بھی مسئلہ ہو، بس بول کر بتائیں۔ ہمدرد آپ کی بات سمجھ کر صحیح مدد تک پہنچائے گا۔",
+    "en": "Welcome to Pukaar. Whatever the problem, just say it. Hamdard will understand you and get the right help to you."
   },
   "chooseLanguage": {
     "ur": "اپنی زبان چنیں۔ اردو کے لیے اردو والا بٹن دبائیں۔",
@@ -32,8 +32,8 @@
     "en": "Please allow notifications, so you hear back when someone works on your report."
   },
   "done": {
-    "ur": "شکریہ! آپ تیار ہیں۔ جب بھی کوئی مسئلہ ہو، بڑا مائیک دبائیں اور بولیں۔",
-    "en": "Thank you, you are all set! Whenever there is a problem, press the big mic and speak."
+    "ur": "شکریہ! آپ تیار ہیں۔ جب بھی کوئی مسئلہ ہو، \"ہمدرد سے بات کریں\" والا بڑا بٹن دبائیں اور بولیں۔",
+    "en": "Thank you, you are all set! Whenever there is a problem, press the big \"Talk to Hamdard\" button and speak."
   },
   "mapIntro": {
     "ur": "یہ آپ کے علاقے کا نقشہ ہے۔ ہر نشان ایک مسئلہ ہے۔ نیا مسئلہ بتانے کے لیے نیچے بڑا مائیک دبائیں۔",
@@ -102,5 +102,53 @@
   "profileRetry": {
     "ur": "معاف کیجیے، ہم آپ کا نام اور علاقہ پوری طرح نہیں سمجھ سکے۔ مائیک دبائیں اور دوبارہ بتائیں، مثلاً: میرا نام عائشہ ہے، اور میں جی نائن میں رہتی ہوں۔",
     "en": "Sorry, we did not quite catch your name and your area. Press the mic and say them again, for example: My name is Ayesha and I live in G-9."
+  },
+  "hamdardHello": {
+    "ur": "السلام علیکم، میں ہمدرد ہوں۔ بتائیں، کیا ہوا ہے؟",
+    "en": "Assalam o Alaikum, I am Hamdard. Tell me, what happened?"
+  },
+  "progressUploading": {
+    "ur": "آپ کی رپورٹ بھیجی جا رہی ہے۔",
+    "en": "Sending your report."
+  },
+  "progressUnderstanding": {
+    "ur": "ہم آپ کی بات سمجھ رہے ہیں۔",
+    "en": "Understanding what you said."
+  },
+  "progressPin": {
+    "ur": "نقشے پر نشان لگ گیا ہے۔",
+    "en": "Your report is on the map."
+  },
+  "progressAlerting": {
+    "ur": "متعلقہ اداروں کو اطلاع دی جا رہی ہے۔",
+    "en": "Alerting the right responders."
+  },
+  "progressDone": {
+    "ur": "ہو گیا۔ آپ کی رپورٹ پہنچ گئی ہے۔",
+    "en": "Done. Your report has been delivered."
+  },
+  "quotaFriendly": {
+    "ur": "ہمدرد اس وقت دستیاب نہیں۔ آپ فارم سے رپورٹ کر سکتے ہیں، یا ایمرجنسی نمبر پر کال کریں۔",
+    "en": "Hamdard is not available right now. You can still report with the form, or call an emergency number."
+  },
+  "sosCountdown": {
+    "ur": "پانچ سیکنڈ میں ایمرجنسی الرٹ بھیج دیا جائے گا۔ روکنے کے لیے کینسل دبائیں۔",
+    "en": "An emergency alert will be sent in five seconds. Press cancel to stop it."
+  },
+  "sosSent": {
+    "ur": "ایمرجنسی الرٹ بھیج دیا گیا ہے۔ پولیس کو اطلاع دے دی گئی ہے۔",
+    "en": "Your emergency alert has been sent. The police have been alerted."
+  },
+  "safeToTalk": {
+    "ur": "کیا آپ محفوظ طریقے سے بات کر سکتے ہیں؟",
+    "en": "Can you talk safely?"
+  },
+  "locationWhy": {
+    "ur": "آپ کی رپورٹ صحیح جگہ تک پہنچانے کے لیے ہمیں آپ کا مقام چاہیے۔",
+    "en": "We need your location so that your report reaches the right place."
+  },
+  "farFromIslamabad": {
+    "ur": "ٹیسٹنگ کے لیے نقشہ اسلام آباد پر سیٹ ہے، تاکہ آپ لائیو سرگرمی دیکھ سکیں۔ کیا آپ اپنی موجودہ جگہ پر ٹیسٹ کرنا چاہتے ہیں؟",
+    "en": "For testing, the map is set to Islamabad so you can see live activity. Do you want to test at your current location instead?"
   }
 }

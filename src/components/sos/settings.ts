@@ -1,13 +1,14 @@
-// Per-device SOS trigger settings (localStorage, every access wrapped in try/catch).
-//   sos.volume — 3 presses of a hardware volume key start SOS (default ON)
-//   sos.shake  — 3 strong shakes start SOS (default OFF, opt-in; iOS needs a motion permission tap)
+// Per-device SOS trigger settings (localStorage, every access wrapped in try/catch). Owner: W7.
+//   sos.shake — 3 strong shakes start the SOS countdown (default OFF, opt-in; iOS needs a motion permission tap)
+// The volume-button trigger is gone: browsers and installed PWAs never receive hardware volume keys (AUDIT); the panel
+// shows a disabled "Coming soon in the Android app" row instead.
 import { useSyncExternalStore } from 'react'
 
-export type SosSettingKey = 'volume' | 'shake'
+export type SosSettingKey = 'shake'
 export type SosSettings = Readonly<Record<SosSettingKey, boolean>>
 
-const STORAGE_KEYS: Record<SosSettingKey, string> = { volume: 'sos.volume', shake: 'sos.shake' }
-const DEFAULTS: SosSettings = { volume: true, shake: false }
+const STORAGE_KEYS: Record<SosSettingKey, string> = { shake: 'sos.shake' }
+const DEFAULTS: SosSettings = { shake: false }
 
 function readOne(k: SosSettingKey): boolean {
   try {
@@ -19,7 +20,7 @@ function readOne(k: SosSettingKey): boolean {
 }
 
 function readAll(): SosSettings {
-  return { volume: readOne('volume'), shake: readOne('shake') }
+  return { shake: readOne('shake') }
 }
 
 let snapshot: SosSettings = readAll()
@@ -27,9 +28,9 @@ const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
 function onStorage(e: StorageEvent) {
-  if (e.key && e.key !== STORAGE_KEYS.volume && e.key !== STORAGE_KEYS.shake) return
+  if (e.key && e.key !== STORAGE_KEYS.shake) return
   const next = readAll()
-  if (next.volume !== snapshot.volume || next.shake !== snapshot.shake) { snapshot = next; emit() }
+  if (next.shake !== snapshot.shake) { snapshot = next; emit() }
 }
 
 function subscribe(cb: () => void) {

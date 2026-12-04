@@ -19,7 +19,7 @@ export default {
 
     // ---- 2 phone ----
     phoneTitle: 'Your mobile number',
-    phoneHint: 'Type it on the big keys below.',
+    phoneHint: 'Type it on the big keys, or tap the mic and say it.',
     phoneAria: 'Mobile number',
     phonePlaceholder: '03xx xxxxxxx',
     useDemoNumber: 'Use demo number',
@@ -36,8 +36,8 @@ export default {
     smsDemoLabel: 'Demo SMS — no real SMS is sent in this prototype',
     smsApp: 'Messages',
     smsNow: 'now',
-    smsSender: 'AWAAZ',
-    smsBody: 'Your Awaaz code is {code}. Do not share it with anyone.',
+    smsSender: 'PUKAAR',
+    smsBody: 'Your Pukaar code is {code}. Do not share it with anyone.',
     smsAria: 'Demo SMS with your code {code}. Tap to fill it in.',
     codeAria: '4-digit code',
     resend: 'Send a new code',
@@ -103,14 +103,29 @@ export default {
     notifWorking: 'Turning on…',
     notifOk: 'Notifications are on',
     notifDenied: 'Notifications are blocked. You can turn them on later in settings.',
-    notifUnsupported: 'This phone does not support notifications here. You can still use Awaaz.',
+    notifUnsupported: 'This phone does not support notifications here. You can still use Pukaar.',
     notifError: 'Could not turn on notifications. You can try again later.',
 
     // ---- 7 done ----
     doneTitle: 'You are all set!',
     doneHello: 'Welcome, {name}!',
-    doneBody: 'Whenever there is a problem, press the big mic and speak.',
-    openMap: 'Open the map',
+    doneBody: 'Whenever you need help, tap “Talk to Hamdard” and speak.',
+    openMap: 'Open Pukaar',
+
+    // ---- Pukaar (W1): phone by voice, server code, returning users ----
+    phoneSpeak: 'Say your number',
+    phoneSpeakStop: 'Tap when you finish',
+    phoneListening: 'Listening… say your number slowly',
+    phoneChecking: 'Understanding your number…',
+    phoneHeard: 'We heard this number. Check it, then press the green arrow.',
+    phoneNotHeard: 'We could not catch a full number. Try again slowly, or type it.',
+    phoneMicDenied: 'The microphone is blocked. Please type the number.',
+    smsSending: 'Sending your code…',
+    smsAuto: 'The code fills in by itself',
+    smsFailed: 'Could not send the code.',
+    signingIn: 'Signing you in…',
+    welcomeBack: 'Welcome back, {name}!',
+    welcomeBackBody: 'This number already has a Pukaar account. We opened it for you.',
   },
   ur: {
     // ---- shell ----
@@ -129,7 +144,7 @@ export default {
 
     // ---- 2 phone ----
     phoneTitle: 'آپ کا موبائل نمبر',
-    phoneHint: 'نیچے بڑے بٹنوں سے نمبر لکھیں۔',
+    phoneHint: 'بڑے بٹنوں سے لکھیں، یا مائیک دبا کر بول دیں۔',
     phoneAria: 'موبائل نمبر',
     phonePlaceholder: '03xx xxxxxxx',
     useDemoNumber: 'ڈیمو نمبر استعمال کریں',
@@ -146,8 +161,8 @@ export default {
     smsDemoLabel: 'ڈیمو SMS — اس پروٹوٹائپ میں کوئی اصلی SMS نہیں بھیجا جاتا',
     smsApp: 'پیغامات',
     smsNow: 'ابھی',
-    smsSender: 'AWAAZ',
-    smsBody: 'آپ کا آواز کوڈ {code} ہے۔ یہ کسی کو نہ بتائیں۔',
+    smsSender: 'PUKAAR',
+    smsBody: 'آپ کا پکار کوڈ {code} ہے۔ یہ کسی کو نہ بتائیں۔',
     smsAria: 'ڈیمو SMS، آپ کا کوڈ {code}۔ بھرنے کے لیے دبائیں۔',
     codeAria: '4 ہندسوں کا کوڈ',
     resend: 'نیا کوڈ بھیجیں',
@@ -213,13 +228,28 @@ export default {
     notifWorking: 'آن ہو رہی ہیں…',
     notifOk: 'اطلاعات آن ہیں',
     notifDenied: 'اطلاعات بند ہیں۔ آپ بعد میں سیٹنگ سے انہیں آن کر سکتے ہیں۔',
-    notifUnsupported: 'اس فون پر یہاں اطلاعات نہیں آ سکتیں۔ آپ پھر بھی آواز استعمال کر سکتے ہیں۔',
+    notifUnsupported: 'اس فون پر یہاں اطلاعات نہیں آ سکتیں۔ آپ پھر بھی پکار استعمال کر سکتے ہیں۔',
     notifError: 'اطلاعات آن نہیں ہو سکیں۔ بعد میں دوبارہ کوشش کریں۔',
 
     // ---- 7 done ----
     doneTitle: 'آپ تیار ہیں!',
     doneHello: 'خوش آمدید، {name}!',
-    doneBody: 'جب بھی کوئی مسئلہ ہو، بڑا مائیک دبائیں اور بولیں۔',
-    openMap: 'نقشہ کھولیں',
+    doneBody: 'جب بھی مدد چاہیے، «ہمدرد سے بات کریں» دبائیں اور بولیں۔',
+    openMap: 'پکار کھولیں',
+
+    // ---- Pukaar (W1): phone by voice, server code, returning users ----
+    phoneSpeak: 'نمبر بول کر بتائیں',
+    phoneSpeakStop: 'بول لیں تو دبائیں',
+    phoneListening: 'سن رہے ہیں… نمبر آہستہ آہستہ بولیں',
+    phoneChecking: 'آپ کا نمبر سمجھ رہے ہیں…',
+    phoneHeard: 'ہم نے یہ نمبر سنا۔ دیکھ لیں، پھر ہرا تیر دبائیں۔',
+    phoneNotHeard: 'پورا نمبر سمجھ نہیں آیا۔ آہستہ دوبارہ بولیں، یا لکھ دیں۔',
+    phoneMicDenied: 'مائیک بند ہے۔ نمبر لکھ دیں۔',
+    smsSending: 'کوڈ بھیجا جا رہا ہے…',
+    smsAuto: 'کوڈ خود بخود لکھا جائے گا',
+    smsFailed: 'کوڈ نہیں بھیجا جا سکا۔',
+    signingIn: 'سائن ان ہو رہا ہے…',
+    welcomeBack: 'خوش آمدید، {name}!',
+    welcomeBackBody: 'اس نمبر کا پکار اکاؤنٹ پہلے سے ہے۔ ہم نے وہی کھول دیا ہے۔',
   },
 } satisfies Namespace

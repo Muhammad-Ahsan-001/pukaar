@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Clock, Hand, LayoutDashboard, Package, User, Users, Utensils } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { AttributeMap, ReportAttribute } from '../../lib/attributes'
+import { fmtPk } from '../../lib/time'
 import { CATEGORY_META } from '../../lib/categories'
 import { useI18n } from '../../lib/i18n'
 import type { AssignmentStatus } from '../../lib/types'
@@ -41,7 +42,11 @@ export function FoodPanel({ servings, foodType, safeUntil, createdAt, attributes
 
   const typeAttr = foodType ? null : findAttr(attributes, /^food_?type$/i)
   const servingsAttr = servings == null ? findAttr(attributes, /serving|people_fed|portions/i) : null
-  const pickup = findAttr(attributes, /pick_?up/i)
+  // derived pickup_until (value_ts, UTC) wins over the raw window text; shown as a Pakistan clock (AUDIT T4)
+  const pickupUntil = attributes?.pickup_until as (ReportAttribute & { value_ts?: string | null }) | undefined
+  const pickup = pickupUntil?.value_ts
+    ? { ...pickupUntil, value_en: fmtPk(pickupUntil.value_ts, 'en'), value_ur: fmtPk(pickupUntil.value_ts, 'ur') }
+    : findAttr(attributes, /pick_?up/i)
   const packaging = findAttr(attributes, /packag/i)
   const type = foodType || (typeAttr ? pick(typeAttr.value_en, typeAttr.value_ur) : '')
   const n = servings != null && servings > 0 ? Math.round(servings) : null

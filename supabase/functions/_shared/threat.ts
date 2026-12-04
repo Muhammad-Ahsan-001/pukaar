@@ -1,7 +1,8 @@
-// SOS threat detection (docs/CONTRACT-1B.md §SOS): a deterministic keyword pass (forces 'high') followed by one
-// OpenAI strict-JSON classification over the recent transcript window. Never throws: on AI failure the keyword
-// result is returned. The keyword list is intentionally limited to the contract's example phrases; the AI
-// classifier handles everything else (paraphrases, other languages, context).
+// SOS / Guardian Listening threat detection (docs/CONTRACT-PUKAAR.md §8.5; owner W7): a deterministic keyword pass
+// (forces 'high') followed by one OpenAI strict-JSON classification (model IDs from models.ts, MODELS.verify) over the
+// recent transcript window. Never throws: on AI failure the keyword result is returned. The keyword list is limited to
+// common distress phrases; the AI classifier handles everything else (paraphrases, other languages, context).
+// The AI output is labelled "AI-assessed" wherever it is shown; the decision to alert police is code (sos function).
 import { AI_TIMEOUT_MS } from './config.ts'
 import { MODELS } from './models.ts'
 import { OpenAIError, responsesJson, type InputContent } from './openai.ts'
@@ -39,7 +40,7 @@ export function normalizeForMatch(s: string): string {
   return foldWithMap(s).text
 }
 
-const DROP = /[​-‏‪-‮⁦-⁩ـً-ٰٟۖ-़ۭ]/
+const DROP = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u093C]/
 const FOLD: Record<string, string> = {
   'ي': 'ی', 'ى': 'ی', 'ے': 'ی', 'ۓ': 'ی', 'ئ': 'ی', // yeh forms -> ی
   'ك': 'ک', // Arabic kaf -> ک
@@ -161,7 +162,7 @@ const THREAT_SCHEMA = {
   },
 }
 
-const THREAT_INSTRUCTIONS = `You are the safety monitor of Awaaz SOS (Islamabad / Rawalpindi, Pakistan). A person — usually a woman — pressed SOS on her phone; the app is quietly recording the surroundings. You get the speech-to-text transcript of the last ~30 seconds. It may be Urdu script, Roman Urdu, Punjabi, English, Hindi-script output of Urdu speech, or a mix, and it is noisy (misspellings, fragments, sound markers in brackets).
+const THREAT_INSTRUCTIONS = `You are the safety monitor of Pukaar SOS and Guardian Listening (Pakistan). A person — often a woman — either pressed SOS or turned on Guardian Listening; the app is quietly recording the surroundings. You get the speech-to-text transcript of the last ~30 seconds. It may be Urdu script, Roman Urdu, Punjabi, English, Hindi-script output of Urdu speech, or a mix, and it is noisy (misspellings, fragments, sound markers in brackets).
 Decide whether the person may be in danger right now. Return JSON matching the schema.
 - "high": a clear indicator that someone is threatening or harming the person: threats to kill or hurt, a weapon mentioned, forcing her to go somewhere, assault or harassment in progress, or the person pleading to be released or for help, or screaming.
 - "possible": signs of distress without a clear threat: an angry or intimidating voice, an argument escalating, being followed, crying, ambiguous pleading.
@@ -183,7 +184,7 @@ async function aiThreat(windowText: string, lang: string | undefined): Promise<{
     type: 'input_text',
     text: `Detected language: ${lang || 'unknown'}\nTranscript (oldest first):\n"""${windowText.slice(-3000)}"""`,
   }]
-  const models = [MODELS.reason.primary, MODELS.reason.fallback]
+  const models = [MODELS.verify.primary, MODELS.verify.fallback]
   const t0 = Date.now()
   let lastErr: unknown
   for (let i = 0; i < models.length; i++) {
@@ -206,8 +207,8 @@ async function aiThreat(windowText: string, lang: string | undefined): Promise<{
       }
     } catch (e) {
       lastErr = e
+      // quota / billing / missing key: the second model cannot help (keyword result is used by the caller)
       if (e instanceof OpenAIError && e.fatal) break
-      // GEMINI_FALLBACK_HOOK: a third-tier Gemini classifier would plug in here (not wired — OpenAI only).
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr))

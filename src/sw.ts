@@ -1,29 +1,65 @@
 /// <reference lib="webworker" />
-// Awaaz service worker (vite-plugin-pwa injectManifest; built to /sw.js, scope "/").
+// Pukaar service worker (vite-plugin-pwa injectManifest; built to /sw.js, scope "/"). Owner: W10.
 // One worker does both jobs: Workbox precache/runtime caching AND Firebase Cloud Messaging background push.
+// docs/CONTRACT-PUKAAR.md §4.5 / §6.8: registered only from /app pages; push links get "/app"; honours data.alarm,
+// data.silent and the page's {type:'PUKAAR_DISGUISE', on} message (disguise = every notification silent).
+// Internal identifiers (AWAAZ_NAVIGATE, awaaz-* caches and sync tags) keep the old name on purpose (DECISIONS).
 import { clientsClaim, type WorkboxPlugin } from 'workbox-core'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
+import { CacheFirst } from 'workbox-strategies'
 import { initializeApp } from 'firebase/app'
-import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw'
+import { getMessaging } from 'firebase/messaging/sw'
 
 declare let self: ServiceWorkerGlobalScope
 
 /** Message the page listens for (src/components/pwa/PushSync.tsx) to navigate inside the SPA without a reload. */
 const NAVIGATE_MSG = 'AWAAZ_NAVIGATE'
-const FALLBACK_URL = '/map'
-const APP_TITLE = 'Awaaz — آواز'
+const DISGUISE_MSG = 'PUKAAR_DISGUISE'
+const FALLBACK_URL = '/app/home'
+const APP_TITLE = 'Pukaar — پکار'
 const ICON = '/icons/icon-192.png'
 const BADGE = '/icons/badge-72.png'
+
+// ---------------------------------------------------------------- disguise state (silent notifications)
+// The page posts {type:'PUKAAR_DISGUISE', on} when disguise mode changes (src/components/pwa/PwaLayer.tsx, W7).
+// Kept in memory and in a tiny cache entry, because the browser stops and restarts idle workers.
+const STATE_CACHE = 'pukaar-sw-state'
+const DISGUISE_KEY = '/__pukaar-sw-state/disguise'
+let disguised = false
+let disguiseExplicit = false
+let disguiseLoad: Promise<void> | null = null
+
+async function setDisguised(on: boolean): Promise<void> {
+  disguised = on
+  disguiseExplicit = true
+  try {
+    const cache = await caches.open(STATE_CACHE)
+    await cache.put(DISGUISE_KEY, new Response(on ? '1' : '0', { headers: { 'Content-Type': 'text/plain' } }))
+  } catch { /* storage unavailable: memory only */ }
+}
+
+/** Restore the last disguise state once per worker start (a message that arrived meanwhile wins). */
+function loadDisguised(): Promise<void> {
+  disguiseLoad ??= (async () => {
+    try {
+      const res = await (await caches.open(STATE_CACHE)).match(DISGUISE_KEY)
+      const text = res ? await res.text() : '0'
+      if (!disguiseExplicit) disguised = text === '1'
+    } catch { /* keep the in-memory value */ }
+  })()
+  return disguiseLoad
+}
+void loadDisguised()
 
 // ---------------------------------------------------------------- lifecycle
 // registerType 'autoUpdate': a new worker activates straight away; the page shows UpdatePrompt (onNeedReload).
 self.addEventListener('install', () => { void self.skipWaiting() })
 self.addEventListener('message', (event) => {
-  const data = event.data as { type?: string } | null
+  const data = event.data as { type?: string; on?: unknown } | null
   if (data?.type === 'SKIP_WAITING') void self.skipWaiting()
+  if (data?.type === DISGUISE_MSG) event.waitUntil(setDisguised(data.on === true))
 })
 clientsClaim()
 
@@ -31,21 +67,21 @@ clientsClaim()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
-// Offline-capable SPA shell. In dev only "/" is handled so Vite's own routes keep working.
-const navigationAllowlist = import.meta.env.DEV ? [/^\/$/] : undefined
+// Offline-capable SPA shell for the app (/app/*) and the website (/, /track/...): one index.html serves both routers.
+// In dev only "/" and "/app..." are handled so Vite's own routes keep working.
+const navigationAllowlist = import.meta.env.DEV ? [/^\/$/, /^\/app(\/|$)/] : undefined
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), {
   allowlist: navigationAllowlist,
-  denylist: [/^\/api\//, /^\/__/],
+  // static files opened directly in a tab (/og.png, /sw.js, /favicon.svg) are not app routes; SPA routes
+  // (/track/<token>, /app/pin/<uuid>) never contain a dot in their last path segment. Workbox tests
+  // pathname + search, so the query string (e.g. ?email=a@b.com) is excluded from the check.
+  denylist: [/^\/api\//, /^\/__/, /^\/voice\//, /^\/icons\//, /^[^?]*\/[^/?]+\.[a-z0-9]{2,5}(?:\?.*)?$/i],
 }))
 
 // ---------------------------------------------------------------- runtime caching
 /** Only store real 200 responses (never opaque, never errors). */
 const okOnly: WorkboxPlugin = {
   cacheWillUpdate: async ({ response }) => (response.status === 200 && response.type !== 'opaque' ? response : null),
-}
-/** Allow opaque responses too (cross-origin stylesheet loaded without CORS). */
-const okOrOpaque: WorkboxPlugin = {
-  cacheWillUpdate: async ({ response }) => (response.status === 200 || response.status === 0 ? response : null),
 }
 /**
  * `<img>` tags (Leaflet tiles, report photos) request cross-origin images in no-cors mode, which gives opaque
@@ -62,21 +98,12 @@ const corsUpgrade: WorkboxPlugin = {
   handlerDidError: async ({ request }) => fetch(request).catch(() => undefined),
 }
 
-// Google Fonts: stylesheet SWR, font files cache-first for a year.
-registerRoute(
-  ({ url }) => url.origin === 'https://fonts.googleapis.com',
-  new StaleWhileRevalidate({
-    cacheName: 'google-fonts-stylesheets',
-    plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 365 * 24 * 3600 })],
-  }),
-)
-registerRoute(
-  ({ url }) => url.origin === 'https://fonts.gstatic.com',
-  new CacheFirst({
-    cacheName: 'google-fonts-webfonts',
-    plugins: [okOrOpaque, new ExpirationPlugin({ maxEntries: 60, maxAgeSeconds: 365 * 24 * 3600, purgeOnQuotaError: true })],
-  }),
-)
+// Fonts are self-hosted (@fontsource woff2 files in the precache): no Google Fonts route any more.
+// Google Fonts caches left by earlier versions are deleted on activate.
+const RETIRED_CACHES = ['google-fonts-stylesheets', 'google-fonts-webfonts']
+async function dropRetiredCaches(): Promise<void> {
+  await Promise.all(RETIRED_CACHES.map((name) => caches.delete(name).catch(() => false)))
+}
 
 // Supabase Storage public images (report photos). Audio (TTS) is NOT cached here: media players use Range requests.
 const supabaseOrigin = safeOrigin(import.meta.env.VITE_SUPABASE_URL as string | undefined)
@@ -199,7 +226,11 @@ async function refreshVoiceCache(): Promise<void> {
   await (await caches.open(VOICE_CACHE)).put(manifestKey, res)
 }
 self.addEventListener('activate', (event) => {
-  event.waitUntil(refreshVoiceCache().catch(() => { /* offline: keep what we have */ }))
+  event.waitUntil(Promise.all([
+    refreshVoiceCache().catch(() => { /* offline: keep what we have */ }),
+    dropRetiredCaches(),
+    loadDisguised(),
+  ]))
 })
 
 function safeOrigin(u: string | undefined): string {
@@ -226,27 +257,47 @@ interface FcmInternalPayload {
 }
 
 function targetPath(data: unknown): string {
-  const d = (data ?? {}) as { url?: unknown; FCM_MSG?: FcmInternalPayload }
-  const candidates: unknown[] = [d.url, d.FCM_MSG?.fcmOptions?.link, d.FCM_MSG?.data?.url, d.FCM_MSG?.notification?.click_action]
+  const d = (data ?? {}) as { url?: unknown; path?: unknown; FCM_MSG?: FcmInternalPayload }
+  const candidates: unknown[] = [
+    d.url, d.path, d.FCM_MSG?.fcmOptions?.link, d.FCM_MSG?.data?.url, d.FCM_MSG?.data?.path, d.FCM_MSG?.notification?.click_action,
+  ]
   const raw = candidates.find((c): c is string => typeof c === 'string' && c.length > 0) ?? FALLBACK_URL
   try {
     // links may point at another deployment of the app (APP_URL); always open the path on THIS origin
     const u = new URL(raw, self.location.origin)
-    return `${u.pathname}${u.search}${u.hash}` || FALLBACK_URL
+    // the app lives under /app: add it to legacy paths ("/pin/1"); website pages ("/", "/track/...") stay as they are
+    const isApp = u.pathname === '/app' || u.pathname.startsWith('/app/')
+    const isSite = u.pathname === '/' || u.pathname.startsWith('/track/')
+    const pathname = isApp || isSite ? u.pathname : `/app${u.pathname}`
+    return `${pathname}${u.search}${u.hash}` || FALLBACK_URL
   } catch {
     return FALLBACK_URL
   }
+}
+
+const isAppUrl = (u: string) => {
+  const p = new URL(u, self.location.origin).pathname
+  return p === '/app' || p.startsWith('/app/')
 }
 
 async function openOrFocus(path: string): Promise<void> {
   const href = new URL(path, self.location.origin).href
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
   const ours = windows.filter((c) => new URL(c.url).origin === self.location.origin)
-  const client = ours.find((c) => c.focused) ?? ours.find((c) => c.visibilityState === 'visible') ?? ours[0]
+  // prefer a window that already runs the app router (it can navigate in-app without a reload)
+  const pick = (list: WindowClient[]) => list.find((c) => c.focused) ?? list.find((c) => c.visibilityState === 'visible') ?? list[0]
+  const client = pick(ours.filter((c) => isAppUrl(c.url))) ?? pick(ours)
   if (client) {
     const focused = await client.focus().catch(() => client)
-    if (focused.url !== href) focused.postMessage({ type: NAVIGATE_MSG, url: path })
-    return
+    if (focused.url === href) return
+    if (isAppUrl(focused.url) && isAppUrl(href)) {
+      // the app's PushSync turns this into an in-app navigation (no reload)
+      focused.postMessage({ type: NAVIGATE_MSG, url: path })
+      return
+    }
+    // website pages have no in-app navigation listener: a real navigation (only for windows this worker controls)
+    const moved = await focused.navigate(href).catch(() => null)
+    if (moved) return
   }
   await self.clients.openWindow(href)
 }
@@ -261,7 +312,7 @@ self.addEventListener('notificationclick', (event) => {
 // The page queues reports in IndexedDB (src/lib/offlineQueue.ts) and registers this tag. Uploads need the page's
 // Supabase session (localStorage, not readable here), so the worker only wakes the open page(s) and waits for their
 // answer: {remaining} reports still waiting → reject so the browser retries the sync later with its own backoff.
-// No page open: show a gentle "open Awaaz to send your saved report" notification (when allowed) and finish.
+// No page open: show a gentle "open Pukaar to send your saved report" notification (when allowed) and finish.
 const SYNC_TAG = 'awaaz-report-sync'
 const SYNC_MSG = 'awaaz-sync'
 const SYNC_REPLY_MS = 25_000
@@ -310,20 +361,111 @@ async function nudgeToOpen(): Promise<void> {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
   const options: ShowOptions = {
     // bilingual on purpose: the worker cannot read the page's language setting
-    body: 'انٹرنیٹ آ گیا ہے۔ محفوظ رپورٹ بھیجنے کے لیے آواز کھولیں۔\nYou are back online. Open Awaaz to send your saved report.',
+    body: 'انٹرنیٹ آ گیا ہے۔ محفوظ رپورٹ بھیجنے کے لیے پکار کھولیں۔\nYou are back online. Open Pukaar to send your saved report.',
     icon: ICON,
     badge: BADGE,
     tag: QUEUE_NOTE_TAG,
     renotify: false,
     dir: 'auto',
     timestamp: Date.now(),
-    vibrate: [120],
+    // a vibrate pattern next to silent:true is a TypeError (Notifications spec): leave it out when silent
+    ...(disguised ? { silent: true } : { vibrate: [120] }),
     data: { url: FALLBACK_URL, type: 'offline_queue' },
   }
   await self.registration.showNotification(APP_TITLE, options).catch(() => undefined)
 }
 
-// ---------------------------------------------------------------- Firebase Cloud Messaging (background)
+// ---------------------------------------------------------------- push (FCM web push)
+// Our own push handler, registered BEFORE getMessaging() so it runs first and stops the SDK's handler: the SDK cannot
+// show silent or alarm notifications (docs/CONTRACT-PUKAAR.md §4.5). It keeps the SDK's contract with the page:
+// a visible window gets the payload as a 'push-received' message (src/lib/push.ts onMessage → toast / alarm);
+// otherwise we show the notification ourselves, for both `notification` and data-only FCM messages.
+type ShowOptions = NotificationOptions & { renotify?: boolean; vibrate?: number[]; timestamp?: number }
+
+interface FcmPushPayload {
+  notification?: { title?: string; body?: string; tag?: string; click_action?: string }
+  data?: Record<string, string>
+  fcmOptions?: { link?: string }
+  from?: string
+  collapse_key?: string
+  fcmMessageId?: string
+}
+
+/** Types that buzz harder (an alert someone should act on). */
+const URGENT_TYPES = new Set([
+  'new_assignment', 'nearby_alert', 'food_alert', 'sos_alert', 'escalation', 'new_info',
+  'blood_request', 'donor_request', 'medicine_request',
+])
+/** data.alarm = '1': long siren-like buzz, stays on screen until touched. */
+const ALARM_VIBRATE = [700, 250, 700, 250, 700, 250, 1200]
+
+function readPush(event: PushEvent): FcmPushPayload | null {
+  try {
+    const json: unknown = event.data?.json()
+    return json && typeof json === 'object' ? (json as FcmPushPayload) : null
+  } catch {
+    return null // not JSON: not an FCM message
+  }
+}
+
+self.addEventListener('push', (event) => {
+  const payload = readPush(event)
+  if (!payload) return
+  event.stopImmediatePropagation()
+  event.waitUntil(handlePush(payload))
+})
+
+async function handlePush(payload: FcmPushPayload): Promise<void> {
+  const windows = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .filter((c) => !c.url.startsWith('chrome-extension://'))
+  // Only app pages (/app/...) turn a push into a toast / alarm (src/components/pwa/Toaster.tsx). A visible website tab
+  // (/, /track/...) has no listener, so it must not swallow the push: show the system notification instead.
+  if (windows.some((c) => c.visibilityState === 'visible' && isAppUrl(c.url))) {
+    // same hand-off as the Firebase SDK (isFirebaseMessaging + messageType), so onMessage() in the page fires
+    for (const c of windows) c.postMessage({ ...payload, isFirebaseMessaging: true, messageType: 'push-received' })
+    return
+  }
+  await loadDisguised()
+  const data = payload.data ?? {}
+  const n = payload.notification ?? {}
+  const type = data.type || 'notification'
+  const silent = disguised || data.silent === '1'
+  const alarm = !silent && data.alarm === '1'
+  const tag = data.cluster_id || data.tag || n.tag || data.blood_request_id || data.medicine_request_id || undefined
+  const title = n.title || data.title || APP_TITLE
+  const body = n.body || data.body || ''
+  const target = {
+    url: data.url || data.path || payload.fcmOptions?.link || n.click_action || FALLBACK_URL,
+    type,
+    cluster_id: data.cluster_id,
+  }
+  const options: ShowOptions = {
+    body,
+    icon: ICON,
+    badge: BADGE,
+    tag,
+    renotify: Boolean(tag) && !silent,
+    lang: data.lang || undefined,
+    dir: 'auto',
+    timestamp: Date.now(),
+    requireInteraction: alarm,
+    // Notifications spec: `vibrate` together with silent:true throws a TypeError, so a silent / disguised
+    // notification carries no vibrate member at all (an empty array still counts as present).
+    ...(silent ? { silent: true } : { vibrate: alarm ? ALARM_VIBRATE : URGENT_TYPES.has(type) ? [200, 100, 200] : [120] }),
+    data: target,
+  }
+  try {
+    await self.registration.showNotification(title, options)
+  } catch (err) {
+    // an option this browser rejects must never cost the alert: retry with the bare minimum (still silent if asked)
+    console.warn('[sw] notification options rejected, retrying plain:', err)
+    await self.registration.showNotification(title, { body, icon: ICON, tag, data: target, ...(silent ? { silent: true } : {}) })
+  }
+}
+
+// ---------------------------------------------------------------- Firebase Cloud Messaging (subscription upkeep)
+// getMessaging() is still initialised: the SDK keeps the push subscription / token fresh (pushsubscriptionchange).
+// Its own push and notificationclick listeners never run for our messages (both are stopped above).
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
@@ -333,32 +475,10 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
 }
 
-type ShowOptions = NotificationOptions & { renotify?: boolean; vibrate?: number[]; timestamp?: number }
-const URGENT_TYPES = new Set(['new_assignment', 'nearby_alert', 'food_alert'])
-
 if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagingSenderId && firebaseConfig.appId) {
   try {
-    // Must run synchronously during the worker's first evaluation: the SDK adds its push listeners here.
-    const messaging = getMessaging(initializeApp(firebaseConfig))
-    onBackgroundMessage(messaging, (payload) => {
-      // A `notification` payload has already been displayed by the SDK — showing it again would duplicate it.
-      if (payload.notification) return
-      const data = payload.data ?? {}
-      const tag = data.cluster_id || data.tag || undefined
-      const options: ShowOptions = {
-        body: data.body || '',
-        icon: ICON,
-        badge: BADGE,
-        tag,
-        renotify: Boolean(tag),
-        lang: data.lang || undefined,
-        dir: 'auto',
-        timestamp: Date.now(),
-        vibrate: URGENT_TYPES.has(data.type ?? '') ? [200, 100, 200] : [120],
-        data: { url: data.url || payload.fcmOptions?.link || FALLBACK_URL, type: data.type, cluster_id: data.cluster_id },
-      }
-      return self.registration.showNotification(data.title || APP_TITLE, options)
-    })
+    // Must run synchronously during the worker's first evaluation: the SDK adds its listeners here.
+    getMessaging(initializeApp(firebaseConfig))
   } catch (err) {
     // Unsupported browser or bad config: caching still works, push simply stays off.
     console.warn('[sw] FCM disabled:', err)

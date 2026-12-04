@@ -56,11 +56,14 @@ export default function LiveMap({ pins, play, onReady }: {
     }
   }, [])
 
-  // frame the real pins
+  // frame the real pins of Islamabad / Rawalpindi (judges testing "My location" elsewhere add far-away pins;
+  // those still render, but must not zoom the hero out to half of Punjab)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !pins || pins.length < 2) return
-    const b = L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number]))
+    if (!map || !pins) return
+    const near = pins.filter((p) => Math.abs(p.lat - CENTER[0]) < 0.35 && Math.abs(p.lng - CENTER[1]) < 0.45)
+    if (near.length < 2) return
+    const b = L.latLngBounds(near.map((p) => [p.lat, p.lng] as [number, number]))
     map.fitBounds(b, { padding: [36, 36], maxZoom: 13, animate: false })
   }, [pins])
 

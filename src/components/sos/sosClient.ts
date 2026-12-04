@@ -1,15 +1,18 @@
-// Small client helpers for SOS mode: chunk uploads, police-org name cache, vibration (SOS never plays sound).
+// Small client helpers for the SOS suite: chunk uploads, police-org name cache, vibration. Owner: W7.
 import { ApiError } from '../../lib/api'
+import { isDisguised } from '../../lib/disguise'
 import { AUDIO_BUCKET, baseMime, extFromMime } from '../../lib/media'
 import type { SosResponse } from '../../lib/sos'
 import { supabase } from '../../lib/supabase'
 import type { AppNotification } from '../../lib/types'
 
-/** Press-and-hold time for the SOS button and "I'm safe". */
-export const SOS_HOLD_MS = 1500
+export { SOS_HOLD_MS } from '../../lib/sos'
+/** Press-and-hold time of "I'm safe" / "Stop listening" (prevents an accidental end). */
+export const SAFE_HOLD_MS = 1500
 
-/** Silent feedback only — SOS mode must never make a sound. */
+/** Vibration cue (never while disguised: nothing on the phone may give the person away). */
 export function vibrate(pattern: number | number[]): void {
+  if (isDisguised()) return
   try { navigator.vibrate?.(pattern) } catch { /* unsupported */ }
 }
 

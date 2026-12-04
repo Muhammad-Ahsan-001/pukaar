@@ -1,4 +1,4 @@
-import { Ambulance, FireExtinguisher, HandHeart, House, Droplet, ShieldCheck, Stethoscope, type LucideIcon } from 'lucide-react'
+import { Ambulance, FireExtinguisher, HandHeart, Hospital, House, Droplet, Pill, ShieldCheck, Stethoscope, type LucideIcon } from 'lucide-react'
 import { useI18n } from '../../lib/i18n'
 import type { OrgType } from '../../lib/types'
 
@@ -11,6 +11,9 @@ const ORG_TYPE_ICON: Record<OrgType, LucideIcon> = {
   fire: FireExtinguisher,
   police: ShieldCheck,
   water: Droplet,
+  hospital: Hospital,
+  blood_bank: Droplet,
+  pharmacy: Pill,
 }
 
 export function OrgTypeIcon({ type, size = 44 }: { type: OrgType; size?: number }) {

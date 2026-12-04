@@ -1,5 +1,5 @@
-// Lazy chunk: the WebGL dotted globe (cobe), daytime look: light mint sphere, teal-slate dotted continents,
-// teal arcs, amber Islamabad. Spins, decelerates onto Pakistan, then dives in (scale) and tells the stage to
+// Lazy chunk: the WebGL dotted globe (cobe), daytime look: warm cream sphere, soft brown dotted continents,
+// brand-orange arcs, Islamabad in brand orange. Spins, decelerates onto Pakistan, then dives in (scale) and tells the stage to
 // cross-fade into the live Leaflet map. Pauses when off-screen or the tab is hidden.
 import createGlobe, { type Arc, type Marker } from 'cobe'
 import { useEffect, useRef } from 'react'
@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 const D = Math.PI / 180
 const ISB: [number, number] = [33.6844, 73.0479]
 
-// [lat, lng, size] — Islamabad & Rawalpindi lead (amber), other Pakistani cities in brand teal
+// [lat, lng, size] — Islamabad & Rawalpindi lead (brand orange), other Pakistani cities in amber
 const CITIES: [number, number, number][] = [
   [33.6844, 73.0479, 0.075], // Islamabad
   [33.5651, 73.0169, 0.055], // Rawalpindi
@@ -19,7 +19,7 @@ const CITIES: [number, number, number][] = [
   [31.4504, 73.135, 0.03],   // Faisalabad
 ]
 const AMBER: [number, number, number] = [0.96, 0.62, 0.04] // #f59e0b
-const TEAL: [number, number, number] = [0.05, 0.58, 0.53]  // #0d9488 (brand-600: reads on the light sphere)
+const BRAND: [number, number, number] = [0.85, 0.38, 0.17] // #D9622B (brand-600: reads on the cream sphere)
 const ARCS: Arc[] = [CITIES[2], CITIES[3], CITIES[4], CITIES[5]].map(([la, ln]) => ({ from: [la, ln], to: ISB }))
 
 // cobe: a point faces the camera when phi = 3π/2 − lng and theta = lat
@@ -75,7 +75,7 @@ export default function CobeGlobe({ onReady, onArrive, label }: {
     const markers = (pulse: number): Marker[] => CITIES.map(([la, ln, s], i) => ({
       location: [la, ln],
       size: i === 0 ? s * (1 + 0.28 * pulse) : i === 1 ? s * (1 + 0.2 * (1 - pulse)) : s,
-      color: i < 2 ? AMBER : TEAL,
+      color: i < 2 ? BRAND : AMBER,
     }))
 
     const globe = createGlobe(canvas, {
@@ -84,7 +84,7 @@ export default function CobeGlobe({ onReady, onArrive, label }: {
       height: size,
       phi: START_PHI,
       theta: START_THETA,
-      // light mode: dots are drawn as a darker shade of baseColor, so a mint base gives teal-slate continents.
+      // light mode: dots are drawn as a darker shade of baseColor, so a cream base gives soft brown continents.
       // mapBrightness stays < 1 so dot centres never clip to black; dense samples keep the land legible on white.
       dark: 0,
       diffuse: 1,
@@ -92,12 +92,12 @@ export default function CobeGlobe({ onReady, onArrive, label }: {
       mapSamples: 30000,
       mapBrightness: 0.85,
       mapBaseBrightness: 0,
-      baseColor: [0.78, 0.96, 0.93],
-      markerColor: AMBER,
-      glowColor: [0.6, 0.9, 0.85],
+      baseColor: [0.99, 0.91, 0.84],
+      markerColor: BRAND,
+      glowColor: [0.98, 0.83, 0.7],
       markers: markers(0),
       arcs: ARCS,
-      arcColor: TEAL,
+      arcColor: BRAND,
       arcWidth: 0.5,
       arcHeight: 0.22,
       markerElevation: 0.01,

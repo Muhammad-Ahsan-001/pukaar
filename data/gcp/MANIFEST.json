@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-04T07:23:19.672Z",
+  "google_cloud_project": "gdp-event-3ngmun",
+  "api": "Google Cloud Agent Platform (aiplatform.googleapis.com) generateContent",
+  "billing": "GDP Event Credit: Devfest buildathon",
+  "files": [
+    {
+      "file": "medicine_catalogue_pk.json",
+      "count": 81,
+      "ok": true,
+      "model": "gemini-3.8-flash",
+      "tokens": 15394
+    },
+    {
+      "file": "hamdard_test_utterances.json",
+      "count": 70,
+      "ok": true,
+      "model": "gemini-3.8-flash",
+      "tokens": 11210
+    },
+    {
+      "file": "islamabad_rawalpindi_places.json",
+      "count": 80,
+      "ok": true,
+      "model": "gemini-4-neon",
+      "tokens": 13624
+    }
+  ]
+}

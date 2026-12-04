@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { URGENCY_META } from '../../lib/categories'
 import { api, ApiError } from '../../lib/api'
 import { useI18n } from '../../lib/i18n'
+import { fmtPk } from '../../lib/time'
+import type { Lang } from '../../lib/types'
 import type { SosResponse, ThreatLevel } from '../../lib/sos'
 import { playUrl, stopVoice, useVoicePlaying } from '../../lib/voice/player'
 import { AiLabel, Spinner } from '../ui'
@@ -21,10 +23,10 @@ const THREAT_STYLE: Record<ThreatLevel, { color: string } | null> = {
   high: { color: URGENCY_META.critical.color },
 }
 
-function clockTime(iso: string): string {
-  const d = new Date(iso)
-  if (!Number.isFinite(d.getTime())) return ''
-  return LRI + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + PDI
+/** Pakistan clock (AUDIT T3: never the device time zone). */
+function clockTime(iso: string, lang: Lang): string {
+  const s = fmtPk(iso, lang)
+  return s ? LRI + s + PDI : ''
 }
 
 /**
@@ -33,7 +35,7 @@ function clockTime(iso: string): string {
  * One clip plays at a time (shared player); "Play all" plays them in order.
  */
 export function SosEvidence({ sessionId, refreshKey }: { sessionId: string; refreshKey?: string }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [state, setState] = useState<LoadState>('loading')
   const [clips, setClips] = useState<Clip[]>([])
   const seq = useRef(0)
@@ -145,7 +147,7 @@ export function SosEvidence({ sessionId, refreshKey }: { sessionId: string; refr
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-slate-500">
                     <span>{t('dashboard.sosClip', { n: c.seq + 1 })}</span>
-                    <span className="font-latin">{clockTime(c.created_at)}</span>
+                    <span className="font-latin">{clockTime(c.created_at, lang)}</span>
                     {threat && (
                       <span className="rounded-full px-1.5 font-bold text-white" style={{ background: threat.color }}>
                         {t(`dashboard.sosThreat_${c.threat_level}`)}

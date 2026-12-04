@@ -1,7 +1,11 @@
 @import "leaflet/dist/leaflet.css";
 @import "leaflet.markercluster/dist/MarkerCluster.css";
 
-.leaflet-container { font: inherit; background: #e8eef0; }
+.leaflet-container { font: inherit; background: #f2efe9; }
+/* calm light basemap: desaturated, slightly brighter OSM tiles (one composited layer; cheap on phones) */
+.awz-tiles-soft { filter: saturate(0.55) brightness(1.05) contrast(0.92); }
+/* attribution always readable on the light map (spec §7: tile attribution visible) */
+.leaflet-control-attribution { background: rgb(255 255 255 / 0.85) !important; color: #475569; }
 .leaflet-control-attribution { font-size: 10px; font-family: Inter, sans-serif; line-height: 1.4; }
 /* keep Leaflet panes below our sheets/headers (z-30+) */
 .leaflet-pane, .leaflet-top, .leaflet-bottom { z-index: 1; }
@@ -48,12 +52,12 @@
 .awz-pin-count {
   position: absolute; top: -6px; inset-inline-end: -8px;
   min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 9999px; background: #0f766e; color: #fff;
+  border-radius: 9999px; background: #57534e; color: #fff;
   font: 700 11px/20px Inter, sans-serif; text-align: center;
   border: 2px solid #fff;
 }
 .awz-sel { transform: translateY(-2px); z-index: 1000; }
-.awz-sel .awz-pin-body { box-shadow: 0 0 0 4px rgba(15, 118, 110, .35), 0 4px 10px rgba(15, 23, 42, .35); }
+.awz-sel .awz-pin-body { box-shadow: 0 0 0 4px rgba(217, 98, 43, .4), 0 4px 10px rgba(15, 23, 42, .35); }
 
 .awz-pulse::after {
   content: ""; position: absolute; inset: -4px; border-radius: 9999px;
@@ -71,7 +75,7 @@
 .awz-pick { width: 36px; height: 46px; position: relative; }
 .awz-pick span {
   position: absolute; left: 3px; top: 0; width: 30px; height: 30px;
-  background: #0f766e; border: 3px solid #fff; border-radius: 50% 50% 50% 0;
+  background: #d9622b; border: 3px solid #fff; border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0,0,0,.35);
 }
 
@@ -79,7 +83,7 @@
 .awz-cluster { background: transparent; border: 0; }
 .awz-cluster div {
   width: 100%; height: 100%; border-radius: 9999px;
-  background: #0f766e; color: #fff; border: 3px solid #fff;
+  background: #57534e; color: #fff; border: 3px solid #fff;
   display: flex; align-items: center; justify-content: center;
   font: 800 13px Inter, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.35);
 }

@@ -1,4 +1,5 @@
 // Steps 5 + 6 — location and notification permission (each explains why, each can be skipped), and step 7 — done.
+// Owner: W1.
 import clsx from 'clsx'
 import { Bell, BellRing, CircleAlert, CircleCheck, Loader2, LocateFixed, MapPin, PartyPopper, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -142,7 +143,7 @@ export function NotifyStep({ onNext }: { onNext: () => void }) {
   )
 }
 
-export function DoneStep({ onFinish }: { onFinish: () => void }) {
+export function DoneStep({ onFinish, returning }: { onFinish: () => void; returning?: boolean }) {
   const { t, lang } = useI18n()
   const { profile } = useAuth()
   const name = profile?.display_name?.trim()
@@ -150,8 +151,9 @@ export function DoneStep({ onFinish }: { onFinish: () => void }) {
   usePromptEnded(`${lang}:done`, onFinish, 1200)
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <StepHeading icon={PartyPopper} color="bg-green-600" title={t('onboarding.doneTitle')} prompt="done"
-        hint={name ? t('onboarding.doneHello', { name }) : undefined}>
+      <StepHeading icon={PartyPopper} color="bg-green-600"
+        title={returning && name ? t('onboarding.welcomeBack', { name }) : t('onboarding.doneTitle')} prompt="done"
+        hint={returning ? t('onboarding.welcomeBackBody') : name ? t('onboarding.doneHello', { name }) : undefined}>
         <p className="mt-2 max-w-xs text-lg font-semibold text-ink">{t('onboarding.doneBody')}</p>
       </StepHeading>
       <div className="mt-auto pt-2">

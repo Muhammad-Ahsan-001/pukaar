@@ -97,9 +97,14 @@ export function formatKm(m: number | null | undefined, t: T): string | null {
   return t('common.km', { n: km < 10 ? km.toFixed(1) : Math.round(km) })
 }
 
-/** Google Maps directions link to a point (opens the Maps app on phones). */
+/**
+ * Directions to a point on OpenStreetMap (no Google APIs): the destination is filled in, the responder's start point
+ * comes from the "my location" button on the OSM page.
+ */
 export function directionsUrl(lat: number, lng: number): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`
+  const la = lat.toFixed(6)
+  const ln = lng.toFixed(6)
+  return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${la}%2C${ln}#map=15/${la}/${ln}`
 }
 
 export function readLocal(key: string, fallback: string): string {

@@ -22,3 +22,6 @@ logs
 !.env.example
 *firebase-adminsdk*.json
 *service-account*.json
+
+# local credential files
+*.key

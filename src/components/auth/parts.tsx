@@ -1,6 +1,6 @@
-// Small building blocks shared by the auth/account pages. Big tap targets, icon-first, RTL-safe (logical props only).
+// Small building blocks shared by the auth/account pages (owner W1). Big tap targets, icon-first, RTL-safe (logical props only).
 import clsx from 'clsx'
-import { Check, CircleAlert, CircleCheck, Info, Loader2, X, type LucideIcon } from 'lucide-react'
+import { Check, CircleAlert, CircleCheck, Info, Loader2, RotateCcw, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react'
 import { useI18n } from '../../lib/i18n'
 import type { Role } from '../../lib/types'
@@ -8,20 +8,28 @@ import { friendlyError } from './errors'
 import { ROLE_META } from './meta'
 
 /** Friendly, bilingual error box. Pass any thrown value; null renders nothing. */
-export function ErrorBanner({ error, onDismiss, className }: { error: unknown; onDismiss?: () => void; className?: string }) {
-  const { t } = useI18n()
+export function ErrorBanner({ error, onDismiss, onRetry, className }: {
+  error: unknown; onDismiss?: () => void; onRetry?: () => void; className?: string
+}) {
+  const { t, pick } = useI18n()
   if (error === null || error === undefined || error === '') return null
   // plain i18n keys can be passed directly (validation messages)
-  const isKey = typeof error === 'string' && error.startsWith('auth.')
-  const fe = isKey ? { key: error, detail: '' } : friendlyError(error)
-  const text = t(fe.key)
-  const showDetail = fe.detail && fe.key === 'auth.err_generic'
+  const isKey = typeof error === 'string' && /^(auth|onboarding|quick)\./.test(error)
+  const fe = isKey ? { key: error as string, detail: '', message: undefined } : friendlyError(error)
+  const text = fe.message ? pick(fe.message.en, fe.message.ur) : t(fe.key)
+  const showDetail = fe.detail && fe.key === 'auth.err_generic' && !fe.message
   return (
     <div role="alert" className={clsx('flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-red-800', className)}>
       <CircleAlert className="mt-0.5 size-6 shrink-0 text-red-600" />
       <div className="min-w-0 flex-1">
         <div className="font-semibold">{text}</div>
         {showDetail && <div dir="ltr" className="font-latin mt-1 break-words text-start text-xs text-red-700/80">{fe.detail}</div>}
+        {onRetry && (
+          <button type="button" onClick={onRetry}
+            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-red-800 ring-1 ring-red-200 active:scale-95">
+            <RotateCcw className="size-4" /> {t('auth.retry')}
+          </button>
+        )}
       </div>
       {onDismiss && (
         <button type="button" onClick={onDismiss} aria-label={t('auth.dismiss')}

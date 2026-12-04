@@ -3,6 +3,58 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/map",
+      "destination": "/app/map",
+      "permanent": false
+    },
+    {
+      "source": "/report",
+      "destination": "/app/report",
+      "permanent": false
+    },
+    {
+      "source": "/pin/:path*",
+      "destination": "/app/pin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/me",
+      "destination": "/app/me",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/app/dashboard",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "destination": "/app/admin",
+      "permanent": false
+    },
+    {
+      "source": "/sos",
+      "destination": "/app/sos",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "destination": "/app/login",
+      "permanent": false
+    },
+    {
+      "source": "/onboarding",
+      "destination": "/app/onboarding",
+      "permanent": false
+    },
+    {
+      "source": "/org/:path*",
+      "destination": "/app/org/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!.*\\.[A-Za-z0-9]+$).*)",
@@ -71,7 +123,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "microphone=(self), camera=(self), geolocation=(self)"
+          "value": "microphone=(self), camera=(self), geolocation=(self), accelerometer=(self)"
         }
       ]
     }

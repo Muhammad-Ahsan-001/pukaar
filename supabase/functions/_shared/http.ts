@@ -1,4 +1,6 @@
 // CORS + JSON helpers shared by every Edge Function.
+// serve() maps AI quota / billing errors to HTTP 503 {error, code: 'ai_quota', message_en, message_ur}.
+import { isQuotaError, QUOTA_MESSAGE } from './aiCore.ts'
 
 export const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -28,7 +30,7 @@ export function json(data: unknown, status = 200): Response {
 }
 
 export function errorResponse(status: number, error: string, code?: string, extra?: Record<string, unknown>): Response {
-  return json({ error, code, ...(extra ?? {}) }, status)
+  return json({ error, code, ...extra }, status)
 }
 
 export async function readJson<T>(req: Request): Promise<T> {
@@ -47,6 +49,10 @@ export function serve(handler: (req: Request) => Promise<Response>): void {
       return await handler(req)
     } catch (e) {
       if (e instanceof HttpError) return errorResponse(e.status, e.message, e.code, e.extra)
+      if (isQuotaError(e)) {
+        console.warn('[ai_quota]', e instanceof Error ? e.message : e)
+        return errorResponse(503, 'AI quota exhausted', 'ai_quota', { message_en: QUOTA_MESSAGE.en, message_ur: QUOTA_MESSAGE.ur })
+      }
       console.error('[unhandled]', e)
       return errorResponse(500, e instanceof Error ? e.message : String(e), 'internal')
     }

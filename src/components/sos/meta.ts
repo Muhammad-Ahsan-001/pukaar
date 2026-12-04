@@ -1,12 +1,15 @@
 // SOS session status / trigger visuals. Colours come from the shared palettes (status.ts, categories.ts,
-// attributes.ts) — SOS adds no colours of its own.
-import { CheckCheck, CircleSlash, Ear, Hand, ShieldCheck, Siren, Smartphone, Vibrate, Volume2, type LucideIcon } from 'lucide-react'
+// attributes.ts) — SOS adds no colours of its own. Owner: W7.
+import {
+  CheckCheck, CircleSlash, Ear, Hand, MessageCircleHeart, MousePointerClick, ShieldCheck, Siren, Smartphone, Vibrate, Volume2,
+  type LucideIcon,
+} from 'lucide-react'
 import { USER_URGENCY_META } from '../../lib/attributes'
 import { CATEGORY_META, URGENCY_META } from '../../lib/categories'
-import type { SosStatus, SosTrigger, ThreatLevel } from '../../lib/sos'
+import { SOS_TRIGGERS, type SosStatus, type SosTrigger, type ThreatLevel } from '../../lib/sos'
 import { STATUS_META } from '../../lib/status'
 
-export const SOS_TRIGGERS: SosTrigger[] = ['button', 'volume', 'shake', 'shortcut']
+export { SOS_TRIGGERS }
 
 export function parseTrigger(v: string | null | undefined): SosTrigger {
   return SOS_TRIGGERS.includes(v as SosTrigger) ? (v as SosTrigger) : 'button'
@@ -22,9 +25,13 @@ export const SOS_STATUS_META: Record<SosStatus, { color: string; soft: string; i
 
 export const SOS_TRIGGER_ICON: Record<SosTrigger, LucideIcon> = {
   button: Hand,
+  hold: Hand,
   volume: Volume2,
   shake: Vibrate,
   shortcut: Smartphone,
+  triple_tap: MousePointerClick,
+  guardian: Ear,
+  hamdard: MessageCircleHeart,
 }
 
 export const THREAT_COLOR: Record<ThreatLevel, string> = {

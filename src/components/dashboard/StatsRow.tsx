@@ -63,8 +63,11 @@ export function StatsRow({ orgId, refreshKey, onPickTab }: StatsRowProps) {
     },
   ]
 
+  // container query, not a viewport breakpoint: the row lives in the (narrow, resizable) detail panel, where five grid
+  // columns would squeeze each tile to ~70 px; it becomes a grid only when its own box is wide enough
   return (
-    <div className="awaaz-dash-scroll flex gap-2 overflow-x-auto px-3 py-2 lg:grid lg:grid-cols-5 lg:overflow-visible" aria-live="polite">
+    <div className="@container">
+    <div className="awaaz-dash-scroll flex gap-2 overflow-x-auto px-3 py-2 @3xl:grid @3xl:grid-cols-5 @3xl:overflow-visible" aria-live="polite">
       {tiles.map((tile) => {
         const Icon = tile.icon
         const body = (
@@ -80,7 +83,7 @@ export function StatsRow({ orgId, refreshKey, onPickTab }: StatsRowProps) {
             </span>
           </>
         )
-        const cls = 'flex min-h-14 min-w-[9.5rem] shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 lg:min-w-0'
+        const cls = 'flex min-h-14 min-w-[9.5rem] shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 @3xl:min-w-0'
         return tile.tab && onPickTab ? (
           <button key={tile.key} type="button" onClick={() => onPickTab(tile.tab!)} className={clsx(cls, 'hover:bg-slate-50 active:scale-[0.98]')}>
             {body}
@@ -89,6 +92,7 @@ export function StatsRow({ orgId, refreshKey, onPickTab }: StatsRowProps) {
           <div key={tile.key} className={cls}>{body}</div>
         )
       })}
+    </div>
     </div>
   )
 }

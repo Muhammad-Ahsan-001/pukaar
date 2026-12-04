@@ -1,19 +1,25 @@
-// Shared frontend types. Mirrors docs/CONTRACT.md (+ CONTRACT-1B.md). Extend, don't break.
+// Shared frontend types. Mirrors docs/CONTRACT.md (+ CONTRACT-1B.md) and docs/CONTRACT-PUKAAR.md §4.4. Extend, don't break.
+// Vocabulary types come from ./contract.ts (byte-identical with supabase/functions/_shared/contract.ts).
 import type { AttributeMap, ChatTurn, UserUrgency } from './attributes'
+import type {
+  AssignmentStatus, AttributeInput, AttrView, Category, HamdardVoice, Lang, LocationMode, LocationSource, OrgType,
+  ProcessReportRequestExtras, ProcessReportResponseExtras, ReportChannel, ReportStatus, Role, Urgency,
+} from './contract'
 
-export type Role = 'citizen' | 'ngo' | 'responder' | 'admin'
-export type OrgType = 'shelter' | 'food_bank' | 'health_ngo' | 'rescue_1122' | 'fire' | 'police' | 'water'
-export type Category = 'hazard' | 'fire' | 'flood' | 'water' | 'food' | 'health' | 'safety' | 'other'
-export type Urgency = 'low' | 'medium' | 'high' | 'critical'
-export type ReportStatus = 'unconfirmed' | 'verified' | 'disputed' | 'in_progress' | 'resolved'
-export type AssignmentStatus = 'alerted' | 'claimed' | 'in_progress' | 'resolved'
+export type {
+  ActionCard, AssignmentStatus, AttributeInput, AttributeSource, AttrView, BloodGroup, Category, ClientContext,
+  ConversationMode, DemoKey, EmergencyKey, HamdardVoice, Lang, LocationMode, LocationSource, OrgType, PlaybookKey,
+  ReportAttributeRow, ReportChannel, ReportStatus, Role, SpokenLang, TraceAgent, TraceStatus, Urgency,
+} from './contract'
+
 export type VoteType = 'confirm' | 'dispute'
-export type Lang = 'ur' | 'en'
+/** OpenAI is the only AI provider. */
+export type Provider = 'openai'
 
-export const CATEGORIES: Category[] = ['hazard', 'fire', 'flood', 'water', 'food', 'health', 'safety', 'other']
+export const CATEGORIES: Category[] = ['hazard', 'fire', 'flood', 'water', 'food', 'health', 'safety', 'accident', 'other']
 export const URGENCIES: Urgency[] = ['low', 'medium', 'high', 'critical']
 export const NGO_ORG_TYPES: OrgType[] = ['shelter', 'food_bank', 'health_ngo']
-export const RESPONDER_ORG_TYPES: OrgType[] = ['rescue_1122', 'fire', 'police', 'water']
+export const RESPONDER_ORG_TYPES: OrgType[] = ['rescue_1122', 'fire', 'police', 'water', 'hospital', 'blood_bank', 'pharmacy']
 
 export interface Profile {
   id: string
@@ -28,6 +34,12 @@ export interface Profile {
   /** Phase 1b: set by the complete_onboarding RPC; null = citizen has not finished onboarding */
   onboarded_at: string | null
   created_at: string
+  // ---- Pukaar (F0 foundation migration) ----
+  /** null until the user picks a mode (W2 location modal) */
+  location_mode: LocationMode | null
+  receives_all_demo_alerts: boolean
+  hamdard_voice: HamdardVoice
+  phone_verified_at: string | null
 }
 
 /** Row of the `map_pins` view (one per cluster). */
@@ -103,6 +115,15 @@ export interface Organization {
   lng: number
   radius_m: number | null
   approved?: boolean
+  // ---- Pukaar (F0 foundation migration) ----
+  capabilities: string[]
+  is_demo: boolean
+  expires_at: string | null
+  /** on shift (W6 set_org_available) */
+  available: boolean
+  receives_all_demo_alerts: boolean
+  /** registered | seed | overpass | offset */
+  source: string
 }
 
 /** Row of `my_assignments` (responder / NGO dashboard). */
@@ -141,14 +162,34 @@ export interface MyAssignment {
   /** SOS (women's safety): private cluster, never on the public map */
   is_private: boolean
   sos_session_id: string | null
+  // ---- Pukaar: columns appended to my_assignments (F0 foundation migration, §3.2) ----
+  acknowledged_at: string | null
+  declined_at: string | null
+  decline_reason: 'busy' | 'too_far' | 'no_capability' | 'duplicate' | 'other' | null
+  escalation_level: number
+  escalated_at: string | null
+  eta_s: number | null
+  eta_source: 'osrm' | 'straight_line' | null
+  reason_en: string | null
+  reason_ur: string | null
+  via_demo_broadcast: boolean
+  cluster_is_demo: boolean
+  dispatched_first: boolean
+  report_channel: ReportChannel | null
+  cluster_updated_at: string
 }
+
+/** §4.5 notification types (server _shared/notify.ts). */
+export type NotificationType = 'new_assignment' | 'status_change' | 'nearby_alert' | 'food_alert' | 'verified' | 'sos_alert'
+  | 'sos_logged' | 'new_info' | 'escalation' | 'blood_request' | 'blood_update' | 'donor_request' | 'medicine_request'
+  | 'medicine_reply' | 'reservation' | 'hamdard_followup'
 
 export interface AppNotification {
   id: string
   user_id: string
   report_id: string | null
   cluster_id: string | null
-  type: 'new_assignment' | 'status_change' | 'nearby_alert' | 'food_alert' | 'verified' | 'sos_alert' | 'sos_logged' | string
+  type: NotificationType | string
   title_en: string | null
   title_ur: string | null
   body_en: string | null
@@ -159,7 +200,11 @@ export interface AppNotification {
 }
 
 // ---- Edge Function contracts ----
-export interface ProcessReportRequest {
+/**
+ * Pukaar extras (§4.4) are optional. `attributes`: the contract type is AttributeInput[]; the Phase-1b intake still
+ * sends the legacy AttributeMap under the same name, so both are allowed until W5 switches over.
+ */
+export interface ProcessReportRequest extends Omit<ProcessReportRequestExtras, 'attributes'> {
   client_id: string
   text?: string
   audio_path?: string
@@ -167,21 +212,23 @@ export interface ProcessReportRequest {
   lat?: number
   lng?: number
   accuracy_m?: number
-  location_source?: 'gps' | 'map' | 'geocoded'
+  location_source?: LocationSource
   address_text?: string
   language?: 'ur' | 'en' | 'pa' | 'auto'
   ui_language: Lang
   category_hint?: Category
   // ---- Phase 1b (AI intake conversation) ----
   conversation?: ChatTurn[]
-  attributes?: AttributeMap
+  attributes?: AttributeMap | AttributeInput[]
   user_urgency?: UserUrgency
   intake_session_id?: string
   /** every voice turn of the conversation (report-audio bucket), stored as report_media */
   audio_paths?: string[]
 }
 
-export interface ProcessReportResponse {
+/** Pukaar extras are optional on the client (§4.4); `attributes` may still be the legacy AttributeMap until W5 lands. */
+export interface ProcessReportResponse extends Partial<Omit<ProcessReportResponseExtras, 'attributes'>> {
+  attributes?: AttrView[] | AttributeMap
   report_id: string
   cluster_id: string | null
   is_duplicate: boolean
@@ -196,7 +243,7 @@ export interface ProcessReportResponse {
   summary_ur: string
   ai_reason: string | null
   routed: { org_name: string; org_type: OrgType; distance_m: number }[]
-  ai_provider: 'openai' | 'gemini'
+  ai_provider: Provider
   transcript?: string
   food?: { servings: number; safe_until: string; food_type: string } | null
   rejected?: { reason: string; message_en: string; message_ur: string }
@@ -220,7 +267,7 @@ export interface AssignmentActionResponse {
 export interface DigestResponse {
   en: string
   ur: string
-  provider: 'openai' | 'gemini'
+  provider: Provider
   generated_at: string
   pin_count: number
   /** false for the "all quiet" message and the fixed-wording fallback (show <AiLabel/> only when true) */

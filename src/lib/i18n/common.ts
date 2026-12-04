@@ -1,10 +1,17 @@
 import type { Namespace } from './index'
 
-// 'common' namespace — shared words. Keys used as t('common.<key>').
+// 'common' namespace (owner W10, startup) — shared words. Keys used as t('common.<key>').
+// Brand: the app is Pukaar (پکار), its AI agent is Hamdard (ہمدرد), tagline "Ek pukaar, sab tak" (DECISIONS).
 export default {
   en: {
-    appName: 'Awaaz',
-    tagline: 'Your voice. Your neighbourhood.',
+    appName: 'Pukaar',
+    agentName: 'Hamdard',
+    agentTagline: "Pukaar's Hamdard",
+    tagline: 'Ek pukaar, sab tak',
+    taglineMeaning: 'One call reaches everyone who can help',
+    talkToHamdard: 'Talk to Hamdard',
+    emergency: 'Emergency',
+    demoNote: 'Demo responders · no real government integration',
     aiAssessed: 'AI-assessed',
     loading: 'Loading…',
     retry: 'Try again',
@@ -35,8 +42,14 @@ export default {
     confidence: 'Confidence {n}%',
   },
   ur: {
-    appName: 'آواز',
-    tagline: 'آپ کی آواز، آپ کا محلہ',
+    appName: 'پکار',
+    agentName: 'ہمدرد',
+    agentTagline: 'پکار کا ہمدرد',
+    tagline: 'ایک پکار، سب تک',
+    taglineMeaning: 'ایک پکار، ہر مدد کرنے والے تک',
+    talkToHamdard: 'ہمدرد سے بات کریں',
+    emergency: 'ایمرجنسی',
+    demoNote: 'ڈیمو ادارے · کسی سرکاری نظام سے منسلک نہیں',
     aiAssessed: 'AI جائزہ',
     loading: 'لوڈ ہو رہا ہے…',
     retry: 'دوبارہ کوشش کریں',

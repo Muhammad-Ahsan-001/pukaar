@@ -1,5 +1,6 @@
 // Onboarding state that must survive a reload (sessionStorage) + the "sent to onboarding once" flag (localStorage)
-// + Pakistani mobile-number helpers. Every storage access is wrapped: private mode / blocked storage must not break the flow.
+// + Pakistani mobile-number helpers. Owner: W1. Every storage access is wrapped: private mode / blocked storage must not break the flow.
+import { normalizePkPhone } from '../../lib/phone'
 import type { Lang } from '../../lib/types'
 
 export const ONB_STEPS = ['language', 'phone', 'sms', 'profile', 'location', 'notify', 'done'] as const
@@ -21,6 +22,7 @@ export interface OnbProgress {
   saved: boolean
 }
 
+/** sessionStorage key (kept from Awaaz so a reload mid-flow resumes); cleared on sign-out / user change (useAuth). */
 const PROGRESS_KEY = 'awaaz.onb.v1'
 const SEEN_PREFIX = 'awaaz.onb.seen.'
 
@@ -37,7 +39,7 @@ export function loadProgress(): OnbProgress | null {
       ? { display_name: d.display_name, home_area: d.home_area, language: d.language } : null
     return {
       step: v.step as OnbStep,
-      phone: typeof v.phone === 'string' ? v.phone.replace(/\D/g, '').slice(0, 12) : '',
+      phone: typeof v.phone === 'string' ? v.phone.replace(/\D/g, '').slice(0, MAX_PHONE_DIGITS) : '',
       draft,
       saved: Boolean(v.saved && draft),
     }
@@ -68,43 +70,33 @@ export function markOnboardingSeen(uid: string): void {
   try { localStorage.setItem(SEEN_PREFIX + uid, '1') } catch { /* storage unavailable */ }
 }
 
-// ---- Pakistani mobile numbers: 03xx xxxxxxx (national) = +92 3xx xxxxxxx ----
+// ---- Pakistani mobile numbers: 03xx xxxxxxx (national) = +92 3xx xxxxxxx (normalisation: src/lib/phone.ts, §8.4) ----
 
-export const DEMO_PHONE = '03001234567'
-export const MAX_PHONE_DIGITS = 12 // "92" + 10 digits typed without the plus
-
-/** National significant number ("3001234567") or null when the digits are not a Pakistani mobile number. */
-function nationalPart(digits: string): string | null {
-  const d = digits.replace(/\D/g, '')
-  let n: string
-  if (d.length === 12 && d.startsWith('92')) n = d.slice(2)
-  else if (d.length === 11 && d.startsWith('0')) n = d.slice(1)
-  else if (d.length === 10) n = d
-  else return null
-  return /^3\d{9}$/.test(n) ? n : null
-}
+/** Up to "0092" + 10 digits typed without the plus. */
+export const MAX_PHONE_DIGITS = 14
 
 export function isValidPhone(digits: string): boolean {
-  return nationalPart(digits) !== null
+  return normalizePkPhone(digits) !== null
 }
 
-/** E.164 form saved on the profile, e.g. "+923001234567"; null when invalid. */
+/** E.164 form, e.g. "+923001234567"; null when invalid. */
 export function toE164(digits: string): string | null {
-  const n = nationalPart(digits)
-  return n ? `+92${n}` : null
+  return normalizePkPhone(digits)
 }
 
-/** How many digits the user may type given what they typed so far. */
+/** How many digits the user may type given what they typed so far (03…, 3…, 92…, 0092…). */
 export function phoneMaxLength(digits: string): number {
+  if (digits.startsWith('00')) return 14
   if (digits.startsWith('92')) return 12
   if (digits.startsWith('0')) return 11
   if (digits.startsWith('3')) return 10
   return 11
 }
 
-/** Group as the user types: "0300 1234567", "300 1234567", "92 300 1234567". */
+/** Group as the user types: "0300 1234567", "300 1234567", "92 300 1234567", "0092 300 1234567". */
 export function formatPhone(digits: string): string {
   const d = digits.replace(/\D/g, '')
+  if (d.startsWith('0092')) return [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(' ')
   if (d.startsWith('92')) return [d.slice(0, 2), d.slice(2, 5), d.slice(5)].filter(Boolean).join(' ')
   const head = d.startsWith('0') ? 4 : 3
   return d.length > head ? `${d.slice(0, head)} ${d.slice(head)}` : d
@@ -112,16 +104,6 @@ export function formatPhone(digits: string): string {
 
 /** "+92 300 1234567" for display. */
 export function formatE164(digits: string): string {
-  const n = nationalPart(digits)
-  return n ? `+92 ${n.slice(0, 3)} ${n.slice(3)}` : formatPhone(digits)
-}
-
-/** Random 4-digit demo code (1000-9999, no leading zero so it reads clearly). */
-export function randomCode(): string {
-  try {
-    const b = crypto.getRandomValues(new Uint16Array(1))[0]
-    return String(1000 + (b % 9000))
-  } catch {
-    return String(1000 + Math.floor(Math.random() * 9000))
-  }
+  const e = normalizePkPhone(digits)
+  return e ? `+92 ${e.slice(3, 6)} ${e.slice(6)}` : formatPhone(digits)
 }

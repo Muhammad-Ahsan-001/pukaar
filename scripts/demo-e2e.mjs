@@ -1,4 +1,5 @@
-// End-to-end check of the hackathon demo script against the LIVE Supabase backend.
+// End-to-end check of the hackathon demo script against the LIVE Supabase backend (writes test rows: run only when
+// the user asks). Demo accounts sign in through magic links issued with the service role (no shared password).
 //   node scripts/demo-e2e.mjs            run the 4 demo steps, print PASS/FAIL
 //   node scripts/demo-e2e.mjs --cleanup  delete the clusters/reports created by previous e2e runs
 // Needs: .secrets/supabase.env (URL, anon + service keys), supabase/functions/.env (OPENAI_API_KEY, for demo media).
@@ -18,7 +19,6 @@ const URL = S.SUPABASE_URL
 const ANON = S.SUPABASE_KEY_ANON
 const SERVICE = S.SUPABASE_KEY_SERVICE_ROLE
 const OPENAI = F.OPENAI_API_KEY
-const PASSWORD = 'AwaazDemo#2026'
 const MEDIA = join(ROOT, '.secrets/demo-media')
 const TAG = 'e2e-'   // client_id prefix so --cleanup can find our rows
 
@@ -34,10 +34,14 @@ const ok = (cond, label, extra = '') => {
   return cond
 }
 
+/** Demo accounts have no shared password: sign in like Quick Access does (magic-link token_hash → verifyOtp). */
 async function login(email) {
   const c = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { data, error } = await c.auth.signInWithPassword({ email, password: PASSWORD })
-  if (error) throw new Error(`login ${email}: ${error.message}`)
+  const link = await admin.auth.admin.generateLink({ type: 'magiclink', email })
+  const tokenHash = link.data?.properties?.hashed_token
+  if (link.error || !tokenHash) throw new Error(`login ${email}: ${link.error?.message ?? 'no token'}`)
+  const { data, error } = await c.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
+  if (error || !data.user) throw new Error(`login ${email}: ${error?.message ?? 'no user'}`)
   return { c, uid: data.user.id }
 }
 

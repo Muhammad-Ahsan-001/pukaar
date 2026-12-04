@@ -1,0 +1,1043 @@
+[
+  {
+    "name": "Faisal Masjid",
+    "aliases": [
+      "Faisal Mosque",
+      "Shah Faisal Masjid",
+      "فیصل مسجد",
+      "شاہ فیصل مسجد"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.7295,
+    "approx_lon": 73.0372,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "F-6 Markaz (Super Market)",
+    "aliases": [
+      "Super Market",
+      "F6 Markaz",
+      "F-6 Super Market",
+      "سپر مارکیٹ",
+      "ایف سکس مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.7302,
+    "approx_lon": 73.0757,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "F-7 Markaz (Jinnah Super)",
+    "aliases": [
+      "Jinnah Super",
+      "Jinnah Super Market",
+      "F7 Markaz",
+      "جناح سپر",
+      "ایف سیون مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.7215,
+    "approx_lon": 73.0561,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "I-8 Markaz",
+    "aliases": [
+      "I8 Markaz",
+      "I-8 Market",
+      "آئی ایٹ مرکز",
+      "آئی 8 مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.6682,
+    "approx_lon": 73.0748,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Blue Area",
+    "aliases": [
+      "Jinnah Avenue Commercial",
+      "Blue Area Islamabad",
+      "بلیو ایریا",
+      "بلو ایریا"
+    ],
+    "type": "market",
+    "approx_lat": 33.7118,
+    "approx_lon": 73.063,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Pakistan Institute of Medical Sciences (PIMS)",
+    "aliases": [
+      "PIMS",
+      "PIMS Hospital",
+      "پمز ہسپتال",
+      "پمز"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.7024,
+    "approx_lon": 73.0531,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Federal Government Polyclinic Hospital",
+    "aliases": [
+      "Polyclinic",
+      "Poly Clinic",
+      "FGPC",
+      "پولی کلینک",
+      "پولی کلینک ہسپتال"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.7204,
+    "approx_lon": 73.0847,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Shifa International Hospital",
+    "aliases": [
+      "Shifa",
+      "Shifa Hospital",
+      "Shifa H-8",
+      "شفا انٹرنیشنل ہسپتال",
+      "شفا ہسپتال"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.6752,
+    "approx_lon": 73.0663,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Holy Family Hospital",
+    "aliases": [
+      "Holy Family",
+      "HFH",
+      "ہولی فیملی ہسپتال",
+      "ہولی فیملی"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.6409,
+    "approx_lon": 73.0746,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Benazir Bhutto Hospital",
+    "aliases": [
+      "BBH",
+      "Rawalpindi General Hospital",
+      "RGH",
+      "بینظیر بھٹو ہسپتال",
+      "جنرل ہسپتال راولپنڈی"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.629,
+    "approx_lon": 73.0706,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Saddar Rawalpindi",
+    "aliases": [
+      "Saddar",
+      "Saddar Bazaar",
+      "Bank Road Saddar",
+      "صدر راولپنڈی",
+      "صدر بازار"
+    ],
+    "type": "market",
+    "approx_lat": 33.5973,
+    "approx_lon": 73.0528,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Raja Bazaar",
+    "aliases": [
+      "Raja Bazar",
+      "Fawara Chowk",
+      "راجہ بازار",
+      "راجا بازار"
+    ],
+    "type": "market",
+    "approx_lat": 33.6152,
+    "approx_lon": 73.0598,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Committee Chowk",
+    "aliases": [
+      "Kameti Chowk",
+      "Committee Chowk Underpass",
+      "کمیٹی چوک"
+    ],
+    "type": "transport",
+    "approx_lat": 33.6122,
+    "approx_lon": 73.065,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Faizabad Interchange",
+    "aliases": [
+      "Faizabad",
+      "Faizabad Bus Stand",
+      "فیض آباد",
+      "فیض آباد انٹرچینج"
+    ],
+    "type": "transport",
+    "approx_lat": 33.6632,
+    "approx_lon": 73.0841,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Islamabad Expressway",
+    "aliases": [
+      "Islamabad Highway",
+      "Expressway",
+      "اسلام آباد ایکسپریس وے",
+      "اسلام آباد ہائی وے"
+    ],
+    "type": "road",
+    "approx_lat": 33.6275,
+    "approx_lon": 73.1165,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Kashmir Highway (Srinagar Highway)",
+    "aliases": [
+      "Kashmir Highway",
+      "Srinagar Highway",
+      "کشمیر ہائی وے",
+      "سری نگر ہائی وے"
+    ],
+    "type": "road",
+    "approx_lat": 33.6844,
+    "approx_lon": 73.0479,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Murree Road",
+    "aliases": [
+      "Benazir Bhutto Road",
+      "Murree Road Rawalpindi",
+      "مری روڈ"
+    ],
+    "type": "road",
+    "approx_lat": 33.635,
+    "approx_lon": 73.0725,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Zero Point Interchange",
+    "aliases": [
+      "Zero Point",
+      "Zero Point Islamabad",
+      "زیرو پوائنٹ"
+    ],
+    "type": "transport",
+    "approx_lat": 33.6938,
+    "approx_lon": 73.0652,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Centaurus Mall",
+    "aliases": [
+      "The Centaurus",
+      "Centaurus",
+      "سینٹورس مال",
+      "سنٹورس"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.7077,
+    "approx_lon": 73.0498,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Daman-e-Koh",
+    "aliases": [
+      "Daman e Koh",
+      "Damne Koh",
+      "دامنِ کوہ",
+      "دامن کوہ"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.7393,
+    "approx_lon": 73.0554,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Lake View Park",
+    "aliases": [
+      "Lakeview Park",
+      "Rawal Lake View Park",
+      "لیک ویو پارک"
+    ],
+    "type": "park",
+    "approx_lat": 33.7155,
+    "approx_lon": 73.1332,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "COMSATS University Islamabad",
+    "aliases": [
+      "COMSATS",
+      "CUI",
+      "Comsats Chak Shahzad",
+      "کامسیٹس یونیورسٹی",
+      "کامسیٹس"
+    ],
+    "type": "university",
+    "approx_lat": 33.6518,
+    "approx_lon": 73.1566,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "National University of Sciences and Technology (NUST)",
+    "aliases": [
+      "NUST",
+      "NUST H-12",
+      "نسٹ یونیورسٹی",
+      "نسٹ"
+    ],
+    "type": "university",
+    "approx_lat": 33.6425,
+    "approx_lon": 72.993,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Islamabad International Airport",
+    "aliases": [
+      "New Islamabad Airport",
+      "ISB Airport",
+      "Fateh Jang Airport",
+      "اسلام آباد انٹرنیشنل ایئرپورٹ",
+      "اسلام آباد ایئرپورٹ"
+    ],
+    "type": "transport",
+    "approx_lat": 33.549,
+    "approx_lon": 72.8257,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Pakistan Monument",
+    "aliases": [
+      "Shakarparian Monument",
+      "Monument Islamabad",
+      "پاکستان مونیومنٹ",
+      "یادگار پاکستان"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.6931,
+    "approx_lon": 73.0689,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Lok Virsa Heritage Museum",
+    "aliases": [
+      "Lok Virsa",
+      "Lok Virsa Museum",
+      "لوک ورثہ",
+      "لوک ورثہ میوزیم"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.6889,
+    "approx_lon": 73.0748,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Pir Sohawa",
+    "aliases": [
+      "Pir Sohawa Hill",
+      "Monal",
+      "پیر سوہاوہ",
+      "پیرسوہاوہ"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.7875,
+    "approx_lon": 73.1102,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Saidpur Village",
+    "aliases": [
+      "Saidpur",
+      "Saidpur Model Village",
+      "سیدپور ولیج",
+      "سیدپور گاؤں"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.7436,
+    "approx_lon": 73.0682,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Rawal Dam",
+    "aliases": [
+      "Rawal Lake",
+      "Rawal Dam Chowk",
+      "راول ڈیم",
+      "راول جھیل"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.6928,
+    "approx_lon": 73.1235,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Golra Sharif Shrine",
+    "aliases": [
+      "Golra Sharif",
+      "Darbar Golra Sharif",
+      "گولڑہ شریف",
+      "درگاہ گولڑہ شریف"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.6939,
+    "approx_lon": 72.9776,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Bari Imam Shrine",
+    "aliases": [
+      "Bari Imam",
+      "Nurpur Shahan",
+      "بری امام",
+      "دربار بری امام"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.746,
+    "approx_lon": 73.1121,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Shah Allah Ditta Caves",
+    "aliases": [
+      "Shah Allah Ditta",
+      "Sadhu Ka Bagh",
+      "شاہ اللہ دتہ غاریں",
+      "شاہ اللہ دتہ"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.7209,
+    "approx_lon": 72.9144,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Rawalpindi Cricket Stadium",
+    "aliases": [
+      "Pindi Stadium",
+      "Pindi Cricket Stadium",
+      "راولپنڈی کرکٹ اسٹیڈیم",
+      "پنڈی سٹیڈیم"
+    ],
+    "type": "landmark",
+    "approx_lat": 33.6508,
+    "approx_lon": 73.0764,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Giga Mall",
+    "aliases": [
+      "World Trade Center Islamabad",
+      "WTC Giga Mall",
+      "گیگا مال",
+      "جیگا مال"
+    ],
+    "type": "market",
+    "approx_lat": 33.5223,
+    "approx_lon": 73.1558,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Safa Gold Mall",
+    "aliases": [
+      "Safa Gold",
+      "Safa Mall F-7",
+      "صفا گولڈ مال"
+    ],
+    "type": "market",
+    "approx_lat": 33.7212,
+    "approx_lon": 73.0566,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Fatima Jinnah Park (F-9 Park)",
+    "aliases": [
+      "F-9 Park",
+      "F9 Park",
+      "Fatima Jinnah Park",
+      "فاطمہ جناح پارک",
+      "ایف نائن پارک"
+    ],
+    "type": "park",
+    "approx_lat": 33.7016,
+    "approx_lon": 73.0229,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Ayub National Park",
+    "aliases": [
+      "Ayub Park",
+      "Topi Rakh Park",
+      "ایوب پارک",
+      "ایوب نیشنل پارک"
+    ],
+    "type": "park",
+    "approx_lat": 33.5707,
+    "approx_lon": 73.0846,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Allama Iqbal Park (Nawaz Sharif Park)",
+    "aliases": [
+      "Nawaz Sharif Park",
+      "Allama Iqbal Park",
+      "علامہ اقبال پارک",
+      "نواز شریف پارک"
+    ],
+    "type": "park",
+    "approx_lat": 33.6468,
+    "approx_lon": 73.0772,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Rose and Jasmine Garden",
+    "aliases": [
+      "Rose Garden",
+      "Gulab Park",
+      "روز اینڈ جیسمین گارڈن"
+    ],
+    "type": "park",
+    "approx_lat": 33.7061,
+    "approx_lon": 73.0858,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Shakarparian Park",
+    "aliases": [
+      "Shakarparian",
+      "Shakar Parian",
+      "شکر پڑیاں",
+      "شکرپڑیاں پارک"
+    ],
+    "type": "park",
+    "approx_lat": 33.6915,
+    "approx_lon": 73.073,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Margalla Hills Trail 3",
+    "aliases": [
+      "Trail 3",
+      "Trail Three",
+      "ٹریل تھری",
+      "مارگلہ ٹریل 3"
+    ],
+    "type": "park",
+    "approx_lat": 33.7429,
+    "approx_lon": 73.0785,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Commercial Market Rawalpindi",
+    "aliases": [
+      "Commercial Market",
+      "Commercial Satellite Town",
+      "کمرشل مارکیٹ راولپنڈی",
+      "کمرشل مارکیٹ"
+    ],
+    "type": "market",
+    "approx_lat": 33.6384,
+    "approx_lon": 73.07,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "G-9 Markaz (Karachi Company)",
+    "aliases": [
+      "Karachi Company",
+      "G9 Markaz",
+      "کراچی کمپنی",
+      "جی نائن مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.6894,
+    "approx_lon": 73.0332,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "F-10 Markaz",
+    "aliases": [
+      "F10 Markaz",
+      "F-10 Market",
+      "ایف ٹین مرکز",
+      "ایف 10 مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.6967,
+    "approx_lon": 73.0112,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "F-11 Markaz",
+    "aliases": [
+      "F11 Markaz",
+      "F-11 Market",
+      "ایف الیون مرکز",
+      "ایف 11 مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.6838,
+    "approx_lon": 72.9879,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "G-10 Markaz",
+    "aliases": [
+      "G10 Markaz",
+      "G-10 Market",
+      "جی ٹین مرکز",
+      "جی 10 مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.6776,
+    "approx_lon": 73.0159,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "G-11 Markaz",
+    "aliases": [
+      "G11 Markaz",
+      "G-11 Market",
+      "جی الیون مرکز",
+      "جی 11 مرکز"
+    ],
+    "type": "market",
+    "approx_lat": 33.6687,
+    "approx_lon": 72.999,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Aabpara Market",
+    "aliases": [
+      "Aabpara",
+      "Abpara Market",
+      "آبپارہ مارکیٹ",
+      "آبپارہ"
+    ],
+    "type": "market",
+    "approx_lat": 33.7111,
+    "approx_lon": 73.0884,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Melody Market",
+    "aliases": [
+      "Melody",
+      "Melody Food Park",
+      "G-6 Markaz",
+      "میلوڈی مارکیٹ",
+      "میلوڈی"
+    ],
+    "type": "market",
+    "approx_lat": 33.7163,
+    "approx_lon": 73.089,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Moti Bazaar Rawalpindi",
+    "aliases": [
+      "Moti Bazar",
+      "Moti Bazaar",
+      "موتی بازار"
+    ],
+    "type": "market",
+    "approx_lat": 33.613,
+    "approx_lon": 73.0585,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Tench Bhatta",
+    "aliases": [
+      "Tench Bhata",
+      "Tench Bazaar",
+      "ٹینچ بھٹہ",
+      "ٹینچ بھٹا"
+    ],
+    "type": "market",
+    "approx_lat": 33.5882,
+    "approx_lon": 73.0342,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector F-6",
+    "aliases": [
+      "F-6",
+      "F6 Islamabad",
+      "سیکٹر ایف 6",
+      "ایف سکس"
+    ],
+    "type": "sector",
+    "approx_lat": 33.729,
+    "approx_lon": 73.075,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector F-7",
+    "aliases": [
+      "F-7",
+      "F7 Islamabad",
+      "سیکٹر ایف 7",
+      "ایف سیون"
+    ],
+    "type": "sector",
+    "approx_lat": 33.721,
+    "approx_lon": 73.055,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector F-8",
+    "aliases": [
+      "F-8",
+      "F8 Islamabad",
+      "سیکٹر ایف 8",
+      "ایف ایٹ"
+    ],
+    "type": "sector",
+    "approx_lat": 33.7115,
+    "approx_lon": 73.039,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector F-10",
+    "aliases": [
+      "F-10",
+      "F10 Islamabad",
+      "سیکٹر ایف 10",
+      "ایف ٹین"
+    ],
+    "type": "sector",
+    "approx_lat": 33.6945,
+    "approx_lon": 73.0115,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector G-6",
+    "aliases": [
+      "G-6",
+      "G6 Islamabad",
+      "سیکٹر جی 6",
+      "جی سکس"
+    ],
+    "type": "sector",
+    "approx_lat": 33.7165,
+    "approx_lon": 73.085,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector G-11",
+    "aliases": [
+      "G-11",
+      "G11 Islamabad",
+      "سیکٹر جی 11",
+      "جی الیون"
+    ],
+    "type": "sector",
+    "approx_lat": 33.6695,
+    "approx_lon": 72.997,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector G-13",
+    "aliases": [
+      "G-13",
+      "G13 Islamabad",
+      "سیکٹر جی 13",
+      "جی تیرہ"
+    ],
+    "type": "sector",
+    "approx_lat": 33.6485,
+    "approx_lon": 72.961,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector I-8",
+    "aliases": [
+      "I-8",
+      "I8 Islamabad",
+      "سیکٹر آئی 8",
+      "آئی ایٹ"
+    ],
+    "type": "sector",
+    "approx_lat": 33.668,
+    "approx_lon": 73.074,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Sector E-11",
+    "aliases": [
+      "E-11",
+      "E11 Islamabad",
+      "سیکٹر ای 11",
+      "ای الیون"
+    ],
+    "type": "sector",
+    "approx_lat": 33.699,
+    "approx_lon": 72.9735,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Satellite Town Rawalpindi",
+    "aliases": [
+      "Satellite Town",
+      "Satelite Town",
+      "سیٹلائٹ ٹاؤن راولپنڈی",
+      "سیٹلائٹ ٹاؤن"
+    ],
+    "type": "sector",
+    "approx_lat": 33.64,
+    "approx_lon": 73.068,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Chaklala Scheme 3",
+    "aliases": [
+      "Chaklala Scheme III",
+      "Scheme 3",
+      "چکلالہ سکیم 3",
+      "چکلالہ اسکیم تھری"
+    ],
+    "type": "sector",
+    "approx_lat": 33.591,
+    "approx_lon": 73.0955,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Bahria Town Rawalpindi",
+    "aliases": [
+      "Bahria Town",
+      "Bahria Phase 1-8",
+      "بحریہ ٹاؤن راولپنڈی",
+      "بحریہ ٹاؤن"
+    ],
+    "type": "sector",
+    "approx_lat": 33.526,
+    "approx_lon": 73.096,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "DHA Islamabad",
+    "aliases": [
+      "Defence Housing Authority",
+      "DHA Phase 2",
+      "ڈی ایچ اے اسلام آباد",
+      "ڈیفنس اسلام آباد"
+    ],
+    "type": "sector",
+    "approx_lat": 33.532,
+    "approx_lon": 73.153,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Combined Military Hospital (CMH) Rawalpindi",
+    "aliases": [
+      "CMH Rawalpindi",
+      "CMH Pindi",
+      "سی ایم ایچ راولپنڈی",
+      "سی ایم ایچ"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.5878,
+    "approx_lon": 73.051,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Rawalpindi Institute of Cardiology (RIC)",
+    "aliases": [
+      "RIC",
+      "Cardiology Hospital Rawalpindi",
+      "آر آئی سی",
+      "راولپنڈی انسٹی ٹیوٹ آف کارڈیالوجی"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.6213,
+    "approx_lon": 73.0754,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Maroof International Hospital",
+    "aliases": [
+      "Maroof Hospital",
+      "Maroof F-10",
+      "معروف انٹرنیشنل ہسپتال",
+      "معروف ہسپتال"
+    ],
+    "type": "hospital",
+    "approx_lat": 33.696,
+    "approx_lon": 73.0124,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Quaid-i-Azam University (QAU)",
+    "aliases": [
+      "QAU",
+      "Quaid e Azam University",
+      "قائداعظم یونیورسٹی"
+    ],
+    "type": "university",
+    "approx_lat": 33.7473,
+    "approx_lon": 73.137,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "International Islamic University Islamabad (IIUI)",
+    "aliases": [
+      "IIUI",
+      "Islamic University",
+      "انٹرنیشنل اسلامک یونیورسٹی",
+      "اسلامی یونیورسٹی اسلام آباد"
+    ],
+    "type": "university",
+    "approx_lat": 33.6593,
+    "approx_lon": 73.0243,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Air University Islamabad",
+    "aliases": [
+      "Air University",
+      "AU E-9",
+      "ایئر یونیورسٹی اسلام آباد",
+      "ایئر یونیورسٹی"
+    ],
+    "type": "university",
+    "approx_lat": 33.7138,
+    "approx_lon": 73.0247,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "FAST-NUCES Islamabad",
+    "aliases": [
+      "FAST University",
+      "FAST Islamabad",
+      "NUCES",
+      "فاسٹ یونیورسٹی اسلام آباد",
+      "فاسٹ یونیورسٹی"
+    ],
+    "type": "university",
+    "approx_lat": 33.6565,
+    "approx_lon": 73.0155,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "National University of Modern Languages (NUML)",
+    "aliases": [
+      "NUML",
+      "NUML H-9",
+      "نمل یونیورسٹی",
+      "نمل"
+    ],
+    "type": "university",
+    "approx_lat": 33.6669,
+    "approx_lon": 73.0511,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Pir Mehr Ali Shah Arid Agriculture University",
+    "aliases": [
+      "Arid University",
+      "AAUR",
+      "PMAS Arid University",
+      "ایریڈ ایگریکلچر یونیورسٹی",
+      "ایریڈ یونیورسٹی"
+    ],
+    "type": "university",
+    "approx_lat": 33.6491,
+    "approx_lon": 73.0818,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Jinnah Avenue",
+    "aliases": [
+      "Jinnah Ave",
+      "Khayaban-e-Quaid-e-Azam",
+      "جناح ایونیو"
+    ],
+    "type": "road",
+    "approx_lat": 33.715,
+    "approx_lon": 73.066,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Margalla Road",
+    "aliases": [
+      "Khayaban-e-Margalla",
+      "Margalla Avenue",
+      "مارگلہ روڈ"
+    ],
+    "type": "road",
+    "approx_lat": 33.7295,
+    "approx_lon": 73.051,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Constitution Avenue",
+    "aliases": [
+      "Shahrah-e-Dastoor",
+      "Red Zone Road",
+      "شاہراہ دستور",
+      "کانسٹی ٹیوشن ایونیو"
+    ],
+    "type": "road",
+    "approx_lat": 33.727,
+    "approx_lon": 73.097,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "9th Avenue",
+    "aliases": [
+      "Agha Shahi Avenue",
+      "Ninth Avenue",
+      "نائنٹھ ایونیو",
+      "آغا شاہی ایونیو"
+    ],
+    "type": "road",
+    "approx_lat": 33.6815,
+    "approx_lon": 73.046,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Rawalpindi Railway Station",
+    "aliases": [
+      "Pindi Station",
+      "Rawalpindi Station",
+      "راولپنڈی ریلوے اسٹیشن",
+      "پنڈی ریلوے سٹیشن"
+    ],
+    "type": "transport",
+    "approx_lat": 33.596,
+    "approx_lon": 73.0445,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Parliament House",
+    "aliases": [
+      "Majlis-e-Shoora",
+      "National Assembly",
+      "پارلیمنٹ ہاؤس"
+    ],
+    "type": "government",
+    "approx_lat": 33.7302,
+    "approx_lon": 73.0994,
+    "note": "approximate, verify with OpenStreetMap"
+  },
+  {
+    "name": "Supreme Court of Pakistan",
+    "aliases": [
+      "Supreme Court",
+      "SCP",
+      "سپریم کورٹ آف پاکستان",
+      "سپریم کورٹ"
+    ],
+    "type": "government",
+    "approx_lat": 33.7263,
+    "approx_lon": 73.0992,
+    "note": "approximate, verify with OpenStreetMap"
+  }
+]

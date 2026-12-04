@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { distanceM } from '../../hooks/useGeolocation'
 import { api, ApiError } from '../../lib/api'
+import { osmDirectionsUrl } from '../../lib/geocode'
 import { CATEGORY_META } from '../../lib/categories'
 import { useI18n } from '../../lib/i18n'
 import { STATUS_META } from '../../lib/status'
@@ -15,7 +16,9 @@ import type { Lang, MapPin, PublicReport, VoteType } from '../../lib/types'
 import { FoodPanel } from '../food/FoodPanel'
 import { NearbyPinBanner } from '../food/NearbyPinBanner'
 import { useFoodAssignment } from '../food/useFoodAssignment'
+import { AttrChips } from '../attributes'
 import { AttributeChips } from '../report/AttributeChips'
+import { WhyThisButton } from '../trace'
 import {
   AiLabel, CategoryIcon, EmptyState, Sheet, Spinner, StatusBadge, UrgencyBadge, useTimeAgo,
 } from '../ui'
@@ -31,8 +34,10 @@ export interface PinSheetProps {
   onClose: () => void
   /** live row from useClusters when available (keeps the sheet in sync with Realtime) */
   pin?: MapPin | null
-  /** user's position, to show the distance */
+  /** "near me" point for the distance (real GPS in my-location mode, the demo pin in Islamabad mode) */
   userLocation?: { lat: number; lng: number } | null
+  /** real GPS start for OpenStreetMap directions (null: the destination is just marked on the OSM map) */
+  directionsFrom?: { lat: number; lng: number } | null
 }
 
 /** Bottom sheet for one map pin (= one cluster of reports). */
@@ -50,7 +55,7 @@ function isOwnReportError(e: unknown): boolean {
   return e instanceof Error && /own_report/i.test(e.message)
 }
 
-function PinSheetBody({ clusterId, onClose, pin: livePin, userLocation }: PinSheetProps) {
+function PinSheetBody({ clusterId, onClose, pin: livePin, userLocation, directionsFrom }: PinSheetProps) {
   const { t, lang, pick } = useI18n()
   const { session } = useAuth()
   const timeAgo = useTimeAgo()
@@ -233,7 +238,7 @@ function PinSheetBody({ clusterId, onClose, pin: livePin, userLocation }: PinShe
   // ---- share ----
   const share = useCallback(async () => {
     if (!pin) return
-    const url = `${window.location.origin}/pin/${clusterId}`
+    const url = `${window.location.origin}/app/pin/${clusterId}`
     const cat = CATEGORY_META[pin.category] ?? CATEGORY_META.other
     const title = pick(pin.title_en, pin.title_ur) || (lang === 'ur' ? cat.ur : cat.en)
     const text = t('map.shareText', { title })
@@ -341,9 +346,11 @@ function PinSheetBody({ clusterId, onClose, pin: livePin, userLocation }: PinShe
               {/* attributes were structured by the intake AI from what reporters said */}
               <AiLabel />
             </div>
-            <AttributeChips attributes={pin.attributes} />
+            <AttrChips attributes={pin.attributes} />
           </section>
         )}
+        {/* "Why this?" agent trace, compact citizen view (W6) */}
+        <WhyThisButton clusterId={clusterId} compact />
 
         {/* AI assessment */}
         <section className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
@@ -487,7 +494,7 @@ function PinSheetBody({ clusterId, onClose, pin: livePin, userLocation }: PinShe
             <Share2 className="size-6" />
           </button>
           <a
-            href={`https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`}
+            href={osmDirectionsUrl(pin, directionsFrom)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t('map.directions')}

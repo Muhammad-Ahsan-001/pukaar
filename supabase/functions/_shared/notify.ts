@@ -1,5 +1,6 @@
-// In-app notifications (notifications table -> realtime) + FCM push, bilingual (en/ur).
-// notifyUsers(): the one primitive (insert rows, then push in the background per user language).
+// In-app notifications (notifications table -> realtime) + FCM push, bilingual (en/ur). Owner: W4.
+// notifyUsers(): the ONE push path for every server module (docs/CONTRACT-PUKAAR.md §0.16, §4.5): insert rows, then push
+// in the background per user language. data.alarm = '1' rings the full-screen alarm; data.silent = '1' is silent.
 // notifyReporters(): everyone who reported into a cluster. notifyNearby(): verified high/critical alerts for
 // citizens within NEARBY_RADIUS_M (excluding the cluster's reporters), at most once per cluster.
 import { NEARBY_RADIUS_M } from './config.ts'
@@ -9,7 +10,11 @@ import { background } from './http.ts'
 import { adminClient } from './supabase.ts'
 import type { Category, Lang, Urgency } from './types.ts'
 
-export type NotificationType = 'new_assignment' | 'status_change' | 'nearby_alert' | 'food_alert' | 'verified'
+/** docs/CONTRACT-PUKAAR.md §4.5 (notifications.type is free text; this union is the agreed vocabulary). */
+export type NotificationType =
+  | 'new_assignment' | 'status_change' | 'nearby_alert' | 'food_alert' | 'verified' | 'sos_alert' | 'sos_logged'
+  | 'new_info' | 'escalation' | 'blood_request' | 'blood_update' | 'donor_request' | 'medicine_request'
+  | 'medicine_reply' | 'reservation' | 'hamdard_followup'
 
 export interface BilingualMessage { title_en: string; title_ur: string; body_en: string; body_ur: string }
 
@@ -33,6 +38,7 @@ export const CATEGORY_LABEL: Record<Category, { en: string; ur: string }> = {
   food: { en: 'Surplus food', ur: 'اضافی کھانا' },
   health: { en: 'Health', ur: 'صحت' },
   safety: { en: 'Safety', ur: 'حفاظت' },
+  accident: { en: 'Accident', ur: 'حادثہ' },
   other: { en: 'Issue', ur: 'مسئلہ' },
 }
 
@@ -93,7 +99,8 @@ export async function notifyUsers(
   if (!users.length) return { notified: 0, tokens: 0 }
   const admin = adminClient()
   const url = opts.url ?? (opts.cluster_id ? `/pin/${opts.cluster_id}` : '/map')
-  const data = { ...(opts.data ?? {}), url, cluster_id: opts.cluster_id ?? undefined }
+  // §4.5 notifications.data: `path` (app-relative) is always present; alarm / silent / action_card pass through
+  const data = { path: url, ...opts.data, url, cluster_id: opts.cluster_id ?? undefined }
   try {
     const rows = users.map((user_id) => ({
       user_id,
@@ -124,7 +131,7 @@ export async function notifyUsers(
     const tokens = ((tok.data ?? []) as { user_id: string; fcm_token: string }[])
       .filter((t) => t.fcm_token)
       .map((t) => ({ token: t.fcm_token, lang: langOf.get(t.user_id) ?? 'ur' as Lang }))
-    if (tokens.length) pushByLanguage(tokens, type, msg, opts.cluster_id, url, opts.data)
+    if (tokens.length) pushByLanguage(tokens, type, msg, opts.cluster_id, url, { path: url, ...opts.data })
     return { notified: ins.error ? 0 : users.length, tokens: tokens.length }
   } catch (e) {
     console.error('[notify] notifyUsers failed', e instanceof Error ? e.message : e)

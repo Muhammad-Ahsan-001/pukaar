@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// Awaaz demo seed (idempotent — safe to re-run; re-running also resets seeded pins/assignments to their demo state).
+// Pukaar demo seed (idempotent — safe to re-run; re-running also resets seeded pins/assignments to their demo state).
 //
 //   node scripts/seed.mjs           users + organisations + clusters/reports/assignments/votes/notifications
 //   node scripts/seed.mjs --embed   only backfill embeddings of seeded reports that have none
 //
 // Reads SUPABASE_URL + SUPABASE_KEY_SERVICE_ROLE from .secrets/supabase.env (env vars override) and
 // OPENAI_API_KEY from supabase/functions/.env (if empty, embeddings stay null and a note is printed).
+// Demo accounts sign in with Quick Access (demo-login magic links), so no password ships anywhere. Their password is
+// DEMO_PASSWORD (env var or .secrets/supabase.env, never committed) when set, otherwise a fresh random one per run
+// (this also rotates the old password that was once public). Accounts + orgs mirror
+// supabase/functions/_shared/demoSeed.ts (keep in sync; demo-login `ensure_all` seeds the same rows).
 // Everything seeded uses stable ids derived from a key, so nothing outside the seed set is touched.
 import { createClient } from '@supabase/supabase-js'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,12 +50,25 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
 
-// demo accounts + password come from the frontend's single source of truth
-const demoSrc = readFileSync(path.join(ROOT, 'src/lib/demoAccounts.ts'), 'utf8')
-const DEMO_PASSWORD = demoSrc.match(/DEMO_PASSWORD\s*=\s*'([^']+)'/)?.[1]
-if (!DEMO_PASSWORD) throw new Error('DEMO_PASSWORD not found in src/lib/demoAccounts.ts')
-const DEMO_ACCOUNTS = [...demoSrc.matchAll(/email:\s*'([^']+)',\s*role:\s*'([^']+)',\s*label_en:\s*'([^']+)'/g)]
-  .map((m) => ({ email: m[1], role: m[2], label_en: m[3] }))
+// demo accounts (keep in sync with supabase/functions/_shared/demoSeed.ts DEMO_ACCOUNTS)
+const DEMO_PASSWORD = (process.env.DEMO_PASSWORD || secrets.DEMO_PASSWORD || '').trim() || null
+const DEMO_ACCOUNTS = [
+  { email: 'citizen1@awaaz.demo', role: 'citizen', label_en: 'Citizen (Ayesha)' },
+  { email: 'citizen2@awaaz.demo', role: 'citizen', label_en: 'Citizen (Bilal)' },
+  { email: 'rescue1122@awaaz.demo', role: 'responder', label_en: 'Rescue 1122' },
+  { email: 'fire@awaaz.demo', role: 'responder', label_en: 'Fire Brigade' },
+  { email: 'police@awaaz.demo', role: 'responder', label_en: 'Police' },
+  { email: 'water@awaaz.demo', role: 'responder', label_en: 'Water Authority (WASA)' },
+  { email: 'shelter@awaaz.demo', role: 'ngo', label_en: 'Shelter NGO' },
+  { email: 'foodbank@awaaz.demo', role: 'ngo', label_en: 'Food Bank NGO' },
+  { email: 'health@awaaz.demo', role: 'ngo', label_en: 'Health NGO' },
+  { email: 'hospital@awaaz.demo', role: 'responder', label_en: 'PIMS Hospital' },
+  { email: 'bloodbank@awaaz.demo', role: 'responder', label_en: 'Islamabad Blood Bank' },
+  { email: 'pharmacy@awaaz.demo', role: 'responder', label_en: 'Pharmacy' },
+  { email: 'command@awaaz.demo', role: 'command', label_en: 'Command Centre' },
+  { email: 'admin@awaaz.demo', role: 'admin', label_en: 'Admin' },
+]
+const randomPassword = () => randomBytes(24).toString('base64url')
 
 // ------------------------------------------------------------------ helpers
 /** Stable UUID (v5-style, sha1) from a seed key. */
@@ -148,21 +165,32 @@ const U = {
 }
 
 // ------------------------------------------------------------------ organisations
+// §8.3 categories / capabilities; every demo org: approved, is_demo, receives_all_demo_alerts, source 'seed', phone null
 const ORGS = [
   { key: 'rescue1122', owner: 'rescue1122@awaaz.demo', name: 'Rescue 1122 Islamabad (Demo)', org_type: 'rescue_1122',
-    categories: ['hazard', 'fire', 'flood', 'health'], lat: 33.6600, lng: 73.0600, radius_m: 25000 },
+    categories: ['fire', 'accident', 'flood', 'health', 'hazard'], capabilities: ['als_ambulance'], lat: 33.6600, lng: 73.0600, radius_m: 25000 },
   { key: 'fire', owner: 'fire@awaaz.demo', name: 'Fire Brigade Islamabad (Demo)', org_type: 'fire',
-    categories: ['fire'], lat: 33.6900, lng: 73.0500, radius_m: 20000 },
+    categories: ['fire', 'hazard'], capabilities: ['ladder_truck'], lat: 33.6900, lng: 73.0500, radius_m: 20000 },
   { key: 'police', owner: 'police@awaaz.demo', name: 'Police Helpline (Demo)', org_type: 'police',
-    categories: ['safety'], lat: 33.6700, lng: 73.0600, radius_m: 25000 },
+    categories: ['safety', 'accident'], capabilities: [], lat: 33.6700, lng: 73.0600, radius_m: 25000 },
   { key: 'water', owner: 'water@awaaz.demo', name: 'Water & Sanitation Authority (Demo)', org_type: 'water',
-    categories: ['water', 'flood'], lat: 33.6500, lng: 73.0600, radius_m: 25000 },
+    categories: ['water', 'flood'], capabilities: [], lat: 33.6500, lng: 73.0600, radius_m: 25000 },
   { key: 'shelter', owner: 'shelter@awaaz.demo', name: 'Saya Shelter Home (Demo)', org_type: 'shelter',
-    categories: ['food', 'flood'], lat: 33.6880, lng: 73.0300, radius_m: 8000 },
+    categories: ['flood', 'food'], capabilities: [], lat: 33.6880, lng: 73.0300, radius_m: 8000 },
   { key: 'foodbank', owner: 'foodbank@awaaz.demo', name: 'Rizq Food Bank (Demo)', org_type: 'food_bank',
-    categories: ['food'], lat: 33.6680, lng: 73.0760, radius_m: 10000 },
+    categories: ['food'], capabilities: ['food_transport'], lat: 33.6680, lng: 73.0760, radius_m: 10000 },
   { key: 'health', owner: 'health@awaaz.demo', name: 'Sehat Sathi Health NGO (Demo)', org_type: 'health_ngo',
-    categories: ['health'], lat: 33.6000, lng: 73.0500, radius_m: 10000 },
+    categories: ['health', 'food'], capabilities: [], lat: 33.6000, lng: 73.0500, radius_m: 10000 },
+  { key: 'hospital', owner: 'hospital@awaaz.demo', name: 'PIMS Hospital (Demo)', org_type: 'hospital',
+    categories: ['health', 'accident'], capabilities: ['burn_unit', 'icu', 'trauma', 'blood_bank'], lat: 33.7023, lng: 73.0525, radius_m: 25000 },
+  { key: 'bloodbank', owner: 'bloodbank@awaaz.demo', name: 'Islamabad Blood Bank (Demo)', org_type: 'blood_bank',
+    categories: [], capabilities: ['blood_bank'], lat: 33.7010, lng: 73.0500, radius_m: 25000 },
+  { key: 'pharmacy_f7', owner: 'pharmacy@awaaz.demo', name: 'F-7 Markaz Pharmacy (Demo)', org_type: 'pharmacy',
+    categories: [], capabilities: ['pharmacy_24h'], lat: 33.7215, lng: 73.0561, radius_m: 10000 },
+  { key: 'pharmacy_bluearea', owner: 'pharmacy@awaaz.demo', name: 'Blue Area Pharmacy (Demo)', org_type: 'pharmacy',
+    categories: [], capabilities: [], lat: 33.7118, lng: 73.0630, radius_m: 10000 },
+  { key: 'pharmacy_i8', owner: 'pharmacy@awaaz.demo', name: 'I-8 Markaz Pharmacy (Demo)', org_type: 'pharmacy',
+    categories: [], capabilities: [], lat: 33.6679, lng: 73.0745, radius_m: 10000 },
 ]
 const ORG_BY_KEY = Object.fromEntries(ORGS.map((o) => [o.key, o]))
 
@@ -732,15 +760,18 @@ async function ensureUsers() {
   let created = 0
   for (const a of ACCOUNTS) {
     // signup metadata never carries admin (the trigger would ignore it anyway); admin is set on the profile below
-    const user_metadata = { role: a.role === 'admin' ? 'citizen' : a.role, display_name: a.display_name, language: a.language }
+    const user_metadata = {
+      role: a.role === 'ngo' || a.role === 'responder' ? a.role : 'citizen', display_name: a.display_name, language: a.language,
+    }
+    const password = DEMO_PASSWORD ?? randomPassword()
     let id = existing.get(a.email)
     if (!id) {
-      const res = await db.auth.admin.createUser({ email: a.email, password: DEMO_PASSWORD, email_confirm: true, user_metadata })
+      const res = await db.auth.admin.createUser({ email: a.email, password, email_confirm: true, user_metadata })
       if (res.error) throw new Error(`createUser ${a.email}: ${res.error.message}`)
       id = res.data.user.id
       created++
     } else {
-      const res = await db.auth.admin.updateUserById(id, { password: DEMO_PASSWORD, email_confirm: true, user_metadata })
+      const res = await db.auth.admin.updateUserById(id, { password, email_confirm: true, user_metadata })
       if (res.error) throw new Error(`updateUser ${a.email}: ${res.error.message}`)
     }
     ids[a.email] = id
@@ -752,6 +783,7 @@ async function ensureUsers() {
     display_name: a.display_name,
     language: a.language,
     is_demo: true,
+    receives_all_demo_alerts: a.role !== 'citizen',
     trust_score: a.trust,
     // Phase 1b: demo accounts skip the voice onboarding (service role may set onboarded_at)
     home_area: a.home_area,
@@ -772,6 +804,11 @@ async function seedOrgs(userIds) {
     radius_m: o.radius_m,     // service_area = ST_Buffer(center, radius_m) is filled by the DB trigger
     phone: null,              // demo orgs: no real phone numbers (avoid accidental calls to real helplines)
     approved: true,
+    capabilities: o.capabilities,
+    is_demo: true,
+    receives_all_demo_alerts: true,
+    source: 'seed',
+    expires_at: null,
   })), { onConflict: 'id' }), 'organizations upsert')
 }
 
@@ -793,7 +830,7 @@ async function count(table, filter) {
 
 // ------------------------------------------------------------------ main
 async function main() {
-  console.log(`Awaaz seed -> ${SUPABASE_URL}${EMBED_ONLY ? ' (embeddings only)' : ''}`)
+  console.log(`Pukaar seed -> ${SUPABASE_URL}${EMBED_ONLY ? ' (embeddings only)' : ''}`)
 
   if (EMBED_ONLY) {
     if (!OPENAI_API_KEY) {
@@ -806,7 +843,7 @@ async function main() {
   }
 
   const { ids, created } = await ensureUsers()
-  console.log(`users: ${ACCOUNTS.length} demo accounts (${created} created), password = DEMO_PASSWORD from src/lib/demoAccounts.ts`)
+  console.log(`users: ${ACCOUNTS.length} demo accounts (${created} created); password: ${DEMO_PASSWORD ? 'DEMO_PASSWORD (not printed)' : 'random per run (Quick Access magic links only)'}`)
 
   await seedOrgs(ids)
   console.log(`organizations: ${ORGS.length} approved`)

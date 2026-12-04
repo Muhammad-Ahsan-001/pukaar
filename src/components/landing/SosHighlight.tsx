@@ -16,16 +16,16 @@ export function SosHighlight({ onOpen }: { onOpen: () => void }) {
   return (
     <section className="bg-white px-4 py-20 sm:py-24 lg:px-8">
       <Reveal className="mx-auto max-w-6xl">
-        <div className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-violet-50 via-white to-fuchsia-50/70 p-6 text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.05),0_30px_60px_-30px_rgba(124,58,237,.35)] ring-1 ring-violet-100 sm:p-10 lg:p-12">
+        <div className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-violet-50 via-white to-fuchsia-50/70 p-6 text-ink shadow-[0_1px_2px_rgba(15,23,42,.05),0_30px_60px_-30px_rgba(124,58,237,.35)] ring-1 ring-violet-100 sm:p-10 lg:p-12">
           <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 size-96 rounded-full bg-[radial-gradient(circle,rgba(167,139,250,.30),transparent_65%)]" />
-          <div aria-hidden className="pointer-events-none absolute -bottom-28 -start-20 size-80 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,.16),transparent_65%)]" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-28 -start-20 size-80 rounded-full bg-[radial-gradient(circle,rgba(239,176,136,.16),transparent_65%)]" />
           <div className="relative grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-violet-800 shadow-sm ring-1 ring-violet-200">
                 <ShieldCheck className="size-4" style={{ color: safety.color }} />
                 {t('landing.sosEyebrow')}
               </span>
-              <Bi as="h2" k="landing.sosTitle" className="mt-4 text-3xl font-black tracking-tight text-slate-800 sm:text-4xl" />
+              <Bi as="h2" k="landing.sosTitle" className="mt-4 text-3xl font-black tracking-tight text-ink sm:text-4xl" />
               <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">{t('landing.sosBody')}</p>
 
               <ul className="mt-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
@@ -35,7 +35,7 @@ export function SosHighlight({ onOpen }: { onOpen: () => void }) {
                       <Icon className="size-5" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block font-bold leading-tight text-slate-800">{t(title)}</span>
+                      <span className="block font-bold leading-tight text-ink">{t(title)}</span>
                       <span className="mt-0.5 block text-sm leading-snug text-slate-600">{t(body)}</span>
                     </span>
                   </li>

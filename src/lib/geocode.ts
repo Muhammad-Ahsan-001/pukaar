@@ -12,7 +12,7 @@ export async function searchPlace(query: string, lang: 'ur' | 'en' = 'en'): Prom
   lastCall = Date.now()
   const params = new URLSearchParams({
     q, format: 'jsonv2', limit: '1', countrycodes: 'pk',
-    viewbox: '72.80,33.85,73.30,33.45', bounded: '0', 'accept-language': lang === 'ur' ? 'ur,en' : 'en',
+    viewbox: '72.80,33.85,73.40,33.40', bounded: '0', 'accept-language': lang === 'ur' ? 'ur,en' : 'en',
   })
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } })
@@ -23,4 +23,16 @@ export async function searchPlace(query: string, lang: 'ur' | 'en' = 'en'): Prom
   } catch {
     return null
   }
+}
+
+/**
+ * OpenStreetMap directions (no Google). With a start point: a car route on openstreetmap.org (OSRM engine);
+ * without one: the destination marked on the OSM map.
+ */
+export function osmDirectionsUrl(to: { lat: number; lng: number }, from?: { lat: number; lng: number } | null): string {
+  const f = (n: number) => n.toFixed(5)
+  if (from) {
+    return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${f(from.lat)}%2C${f(from.lng)}%3B${f(to.lat)}%2C${f(to.lng)}`
+  }
+  return `https://www.openstreetmap.org/?mlat=${f(to.lat)}&mlon=${f(to.lng)}#map=17/${f(to.lat)}/${f(to.lng)}`
 }

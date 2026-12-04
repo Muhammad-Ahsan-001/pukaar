@@ -122,6 +122,24 @@ export async function refreshPushTokenIfGranted(): Promise<void> {
   }
 }
 
+/**
+ * Before sign-out / role switch: delete THIS device's token row for the current user, so the next account on this
+ * phone never receives the previous account's alarms. Best effort, never throws, gives up after `timeoutMs`.
+ * The FCM token itself is kept: PushSync re-registers it for the next account (only if permission is granted).
+ */
+export async function unregisterPushToken(timeoutMs = 2500): Promise<void> {
+  let token: string | null = null
+  try { token = localStorage.getItem(TOKEN_KEY) } catch { /* storage unavailable */ }
+  if (!token) return
+  const work = (async () => {
+    const { data } = await supabase.auth.getSession()
+    const uid = data.session?.user.id
+    if (!uid) return
+    await supabase.from('device_tokens').delete().eq('fcm_token', token).eq('user_id', uid)
+  })().catch((err: unknown) => console.warn('[push] could not remove device token:', err))
+  await Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))])
+}
+
 /** Subscribe to messages that arrive while the app is open and visible. Returns an unsubscribe function. */
 export function onForegroundMessage(cb: (msg: ForegroundMessage) => void): () => void {
   if (!pushSupported()) return () => {}
@@ -152,12 +170,17 @@ function toForeground(payload: MessagePayload): ForegroundMessage {
   }
 }
 
-/** Reduce an absolute or relative link to a same-app path ("/pin/123"), or null. */
+/**
+ * Reduce an absolute or relative link to an app-router path ("/pin/123"), or null. The app router has
+ * basename "/app", so a leading "/app" (APP_URL links, service-worker paths) is stripped; legacy links
+ * without it ("/pin/123") pass through unchanged.
+ */
 export function inAppPath(link: string | null | undefined): string | null {
   if (!link) return null
   try {
     const u = new URL(link, window.location.origin)
-    const path = `${u.pathname}${u.search}${u.hash}`
+    const pathname = u.pathname.replace(/^\/app(?=\/|$)/, '') || '/'
+    const path = `${pathname}${u.search}${u.hash}`
     return path.startsWith('/') && !path.startsWith('//') ? path : null
   } catch {
     return null

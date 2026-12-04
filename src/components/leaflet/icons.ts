@@ -1,7 +1,8 @@
 // Leaflet marker glyphs built from vanilla `lucide` icon nodes (no React render per marker = fast on cheap phones).
 import L from 'leaflet'
 import {
-  Check, CheckCheck, CircleHelp, Droplets, Flame, HeartPulse, ShieldAlert, Slash, TriangleAlert, Utensils, Waves, Wrench,
+  CarFront, Check, CheckCheck, CircleHelp, Droplets, Flame, HeartPulse, ShieldAlert, Slash, TriangleAlert, Utensils, Waves,
+  Wrench,
 } from 'lucide'
 import { CATEGORY_META } from '../../lib/categories'
 import type { Category, ReportStatus, Urgency } from '../../lib/types'
@@ -16,6 +17,7 @@ const CATEGORY_NODES: Record<Category, IconNode> = {
   food: Utensils as IconNode,
   health: HeartPulse as IconNode,
   safety: ShieldAlert as IconNode,
+  accident: CarFront as IconNode,
   other: CircleHelp as IconNode,
 }
 

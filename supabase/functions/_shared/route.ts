@@ -3,6 +3,7 @@
 // escalateCluster() is the shared "after verification" step used by process-report, vote and verify-report.
 // routeToPolice() is the SOS path (docs/CONTRACT-1B.md §SOS): private safety cluster -> nearby police only,
 // regardless of verification, notification type 'sos_alert'. Private clusters never go through the normal routing.
+import { dispatchCluster } from './agents/dispatch.ts'
 import { ROUTE_MAX_ORGS } from './config.ts'
 import { parsePoint } from './geocode.ts'
 import { background, HttpError } from './http.ts'
@@ -14,7 +15,6 @@ import {
   notifyReporters,
   notifyUsers,
   type NotifyResult,
-  urgencyLabel,
 } from './notify.ts'
 import { adminClient } from './supabase.ts'
 import type { ReportStatus, RoutedOrg, Urgency } from './types.ts'
@@ -73,65 +73,6 @@ function km(m: number | null | undefined): { en: string; ur: string } {
   return { en: v, ur: u }
 }
 
-function pkTime(iso: string | null): string {
-  if (!iso) return ''
-  try {
-    return new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' })
-  } catch {
-    return iso.slice(11, 16)
-  }
-}
-
-function orgAlertMessage(c: ClusterRow, distance_m: number | null): BilingualMessage {
-  const cat = categoryLabel(c.category)
-  const urg = urgencyLabel(c.urgency)
-  const d = km(distance_m)
-  const unconfirmed = c.status !== 'verified' && c.status !== 'in_progress'
-  const titleEn = c.title_en ?? cat.en
-  const titleUr = c.title_ur ?? cat.ur
-  const n = c.report_count ?? 1
-  const pct = Math.round((c.confidence ?? 0) * 100)
-  if (c.category === 'food' && !c.food_servings && !c.food_type && !c.safe_until) {
-    // food NEED (hunger), not surplus food on offer
-    return {
-      title_en: `${unconfirmed ? 'UNCONFIRMED — routed early · ' : ''}Food needed: ${titleEn}`,
-      title_ur: `${unconfirmed ? 'غیر تصدیق شدہ — جلد بھیجا گیا · ' : ''}کھانے کی ضرورت: ${titleUr}`,
-      body_en: [c.summary_en ?? titleEn, `${n} report${n === 1 ? '' : 's'}`, d.en ? `${d.en} from you` : '']
-        .filter(Boolean).join(' · '),
-      body_ur: [c.summary_ur ?? titleUr, `${n} رپورٹس`, d.ur ? `آپ سے ${d.ur}` : ''].filter(Boolean).join(' · '),
-    }
-  }
-  if (c.category === 'food') {
-    const servings = c.food_servings ? `~${c.food_servings} servings` : 'servings unknown'
-    const servingsUr = c.food_servings ? `تقریباً ${c.food_servings} افراد کا` : ''
-    const until = pkTime(c.safe_until)
-    return {
-      title_en: `${unconfirmed ? 'UNCONFIRMED — routed early · ' : ''}Surplus food: ${c.food_type ?? titleEn}, ${servings}`,
-      title_ur: `${unconfirmed ? 'غیر تصدیق شدہ — جلد بھیجا گیا · ' : ''}اضافی کھانا: ${titleUr}`,
-      body_en: [c.summary_en ?? titleEn, until ? `Safe until ${until}` : '', d.en ? `${d.en} from you` : '']
-        .filter(Boolean).join(' · '),
-      body_ur: [c.summary_ur ?? titleUr, servingsUr ? `${servingsUr} کھانا` : '', until ? `${until} تک محفوظ` : '',
-        d.ur ? `آپ سے ${d.ur}` : ''].filter(Boolean).join(' · '),
-    }
-  }
-  return {
-    title_en: `${unconfirmed ? 'UNCONFIRMED — routed early · ' : ''}${urg.en} ${cat.en.toLowerCase()}: ${titleEn}`,
-    title_ur: `${unconfirmed ? 'غیر تصدیق شدہ — جلد بھیجا گیا · ' : ''}${cat.ur} (${urg.ur}): ${titleUr}`,
-    body_en: [
-      c.summary_en ?? titleEn,
-      `${n} report${n === 1 ? '' : 's'}`,
-      unconfirmed ? 'not yet verified' : `verified ${pct}%`,
-      d.en ? `${d.en} from you` : '',
-    ].filter(Boolean).join(' · '),
-    body_ur: [
-      c.summary_ur ?? titleUr,
-      `${n} رپورٹس`,
-      unconfirmed ? 'ابھی تصدیق نہیں ہوئی' : `تصدیق ${pct}%`,
-      d.ur ? `آپ سے ${d.ur}` : '',
-    ].filter(Boolean).join(' · '),
-  }
-}
-
 function verifiedUpdateMessage(c: ClusterRow): BilingualMessage {
   const cat = categoryLabel(c.category)
   const pct = Math.round((c.confidence ?? 0) * 100)
@@ -175,9 +116,9 @@ export async function listRouted(clusterId: string): Promise<RoutedOrg[]> {
 }
 
 /**
- * Route a cluster to up to ROUTE_MAX_ORGS responders. Organisations that already have an assignment for the
- * cluster are not re-alerted (unless `verifiedNow`, which sends them a "now verified" update instead).
- * Returns every organisation routed for the cluster (existing + new); `pushed` = device tokens targeted.
+ * Route a cluster through the Dispatch agent (agents/dispatch.ts: find_responders_v2 + demo broadcast, type
+ * preference, reasons, ETA, alarm flags, traces). Organisations that already have an assignment are not re-alerted;
+ * with `verifiedNow` they get a "now verified" update instead. Returns every organisation routed for the cluster.
  */
 export async function routeCluster(clusterId: string, opts: { verifiedNow?: boolean } = {}): Promise<RoutedOrg[]> {
   const t0 = performance.now()
@@ -186,103 +127,33 @@ export async function routeCluster(clusterId: string, opts: { verifiedNow?: bool
   if (c.status === 'resolved') return await listRouted(clusterId)
   // private (SOS) clusters are routed to police only, by routeToPolice()
   if (c.is_private) return await listRouted(clusterId)
-  const point = parsePoint(c.centroid)
-  if (!point) {
-    console.warn('[route] cluster has no parseable centroid', clusterId)
-    return await listRouted(clusterId)
-  }
-
-  const [respRes, existingRes] = await Promise.all([
-    admin.rpc('find_responders', { p_lat: point.lat, p_lng: point.lng, p_category: c.category, p_limit: ROUTE_MAX_ORGS }),
-    admin.from('assignments').select('id, org_id, status, distance_m').eq('cluster_id', clusterId),
-  ])
-  if (respRes.error) console.error('[route] find_responders failed', respRes.error.message)
-  if (existingRes.error) console.error('[route] assignments lookup failed', existingRes.error.message)
-  const responders = ((respRes.data ?? []) as {
-    org_id: string; org_name: string; org_type: string; owner_id: string; distance_m: number
-  }[]).slice(0, ROUTE_MAX_ORGS)
-  const existing = (existingRes.data ?? []) as { id: string; org_id: string; status: string; distance_m: number | null }[]
-  const existingIds = new Set(existing.map((a) => a.org_id))
-
-  // ---- new assignments (ignore duplicates: a concurrent router may have inserted the same pair)
-  const toInsert = responders.filter((r) => !existingIds.has(r.org_id))
-  let inserted: { id: string; org_id: string; distance_m: number | null }[] = []
-  if (toInsert.length) {
-    const { data, error } = await admin.from('assignments')
-      .upsert(
-        toInsert.map((r) => ({
-          cluster_id: clusterId,
-          report_id: c.primary_report_id,
-          org_id: r.org_id,
-          status: 'alerted',
-          distance_m: Math.round(r.distance_m ?? 0),
-        })),
-        { onConflict: 'cluster_id,org_id', ignoreDuplicates: true },
-      )
-      .select('id, org_id, distance_m')
-    if (error) console.error('[route] assignments upsert failed', error.message)
-    inserted = (data ?? []) as typeof inserted
-  }
-
-  const orgInfo = await orgsById([...new Set([...existing.map((a) => a.org_id), ...inserted.map((a) => a.org_id)])])
-  for (const r of responders) {
-    if (!orgInfo.has(r.org_id)) orgInfo.set(r.org_id, { id: r.org_id, name: r.org_name, org_type: r.org_type, owner_id: r.owner_id })
-  }
+  const { data: before } = await admin.from('assignments').select('id, org_id, status').eq('cluster_id', clusterId)
+  const existing = (before ?? []) as { id: string; org_id: string; status: string }[]
+  const { data: demoRow } = await admin.from('clusters').select('*').eq('id', clusterId).maybeSingle()
+  const demo = Boolean((demoRow as { is_demo?: boolean } | null)?.is_demo)
+  const d = await dispatchCluster(clusterId, { reason: c.category === 'food' ? 'food' : c.status === 'verified' ? 'verified' : 'manual', demo })
 
   const pushedByOrg = new Map<string, number>()
-  const type = c.category === 'food' ? 'food_alert' : 'new_assignment'
-  await Promise.all(inserted.map(async (a) => {
-    const org = orgInfo.get(a.org_id)
-    if (!org?.owner_id) return
-    const res = await notifyUsers([org.owner_id], type, orgAlertMessage(c, a.distance_m), {
-      cluster_id: clusterId,
-      report_id: c.primary_report_id,
-      url: '/dashboard',
-      data: { assignment_id: a.id, org_id: a.org_id, category: c.category, urgency: c.urgency, status: c.status },
-    })
-    pushedByOrg.set(a.org_id, res.tokens)
-  }))
-
   // ---- orgs alerted earlier (while unconfirmed) hear that it is now verified
-  if (opts.verifiedNow) {
-    const insertedIds = new Set(inserted.map((a) => a.org_id))
-    const earlier = existing.filter((a) => !insertedIds.has(a.org_id) && a.status !== 'resolved')
+  if (opts.verifiedNow && existing.length) {
+    const orgInfo = await orgsById([...new Set(existing.map((a) => a.org_id))])
     const msg = verifiedUpdateMessage(c)
-    await Promise.all(earlier.map(async (a) => {
+    await Promise.all(existing.filter((a) => a.status !== 'resolved').map(async (a) => {
       const org = orgInfo.get(a.org_id)
       if (!org?.owner_id) return
       const res = await notifyUsers([org.owner_id], 'verified', msg, {
         cluster_id: clusterId,
         report_id: c.primary_report_id,
         url: '/dashboard',
-        data: { assignment_id: a.id, org_id: a.org_id, category: c.category, urgency: c.urgency, status: 'verified' },
+        data: { path: '/dashboard', assignment_id: a.id, org_id: a.org_id, category: c.category, urgency: c.urgency, status: 'verified' },
       })
       pushedByOrg.set(a.org_id, res.tokens)
     }))
   }
-
-  if (inserted.length && !c.routed_at) {
-    const { error } = await admin.from('clusters').update({ routed_at: new Date().toISOString() })
-      .eq('id', clusterId).is('routed_at', null)
-    if (error) console.warn('[route] routed_at update failed', error.message)
-  }
-
-  const all = [
-    ...existing.map((a) => ({ org_id: a.org_id, distance_m: a.distance_m })),
-    ...inserted.filter((a) => !existingIds.has(a.org_id)).map((a) => ({ org_id: a.org_id, distance_m: a.distance_m })),
-  ]
-  const result: RoutedOrg[] = all
-    .map((a) => ({
-      org_id: a.org_id,
-      org_name: orgInfo.get(a.org_id)?.name ?? '',
-      org_type: orgInfo.get(a.org_id)?.org_type ?? '',
-      distance_m: Math.round(a.distance_m ?? 0),
-      pushed: pushedByOrg.get(a.org_id) ?? 0,
-    }))
-    .sort((x, y) => x.distance_m - y.distance_m)
+  const result: RoutedOrg[] = d.routed.map((r) => ({ ...r, pushed: Math.max(r.pushed, pushedByOrg.get(r.org_id) ?? 0) }))
   console.log(JSON.stringify({
-    fn: 'route', cluster_id: clusterId, candidates: responders.length, existing: existing.length,
-    inserted: inserted.length, verified_now: Boolean(opts.verifiedNow), ms: Math.round(performance.now() - t0),
+    fn: 'route', cluster_id: clusterId, existing: existing.length, routed: result.length, verified_now: Boolean(opts.verifiedNow),
+    ms: Math.round(performance.now() - t0),
   }))
   return result
 }
@@ -472,7 +343,7 @@ export async function notifyPolice(
     return await notifyUsers(owners, (opts.type ?? 'sos_alert') as NotificationType, msg, {
       cluster_id: clusterId,
       url: '/dashboard',
-      data: { category: 'safety', sos: true, ...(opts.data ?? {}) },
+      data: { category: 'safety', sos: true, ...opts.data },
     })
   } catch (e) {
     console.error('[route] notifyPolice failed', e instanceof Error ? e.message : e)

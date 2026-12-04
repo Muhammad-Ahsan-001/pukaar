@@ -1,14 +1,20 @@
+// /app/me — my account, reports, alerts and settings (docs/CONTRACT-PUKAAR.md §6.1, §6.2). Owner: W1.
+// Hosts the §6.2 mounts: HamdardSettings (W3), DonorCard (W8), SosPanel (W7), LocationModeChip (W2).
+// Times are shown in Pakistan time (fmtPk*), the own number masked; a guest adds an email on the SAME account.
 import clsx from 'clsx'
 import {
-  Bell, BellRing, Building2, Camera, Check, FileText, Keyboard, LayoutDashboard, Loader2, Map as MapIcon, Mic, Radar,
-  ShieldAlert, UserPlus, type LucideIcon,
+  BadgeCheck, Bell, BellRing, Building2, Camera, Check, FileText, KeyRound, Keyboard, LayoutDashboard, Loader2, LogOut, Mail,
+  Map as MapIcon, Mic, Radar, RadioTower, ShieldAlert, UserPlus, type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ListenButton } from '../components/auth/ListenButton'
 import { ROLE_META } from '../components/auth/meta'
-import { ErrorBanner, Notice } from '../components/auth/parts'
+import { ErrorBanner, Notice, TextField } from '../components/auth/parts'
+import { HamdardSettings } from '../components/hamdard'
 import { AppHeader } from '../components/layout/AppHeader'
+import { LocationModeChip } from '../components/location'
+import { DonorCard } from '../components/qatra'
 import { AttributeChips } from '../components/report/AttributeChips'
 import { SOS_RED } from '../components/sos/meta'
 import { SosPanel } from '../components/sos/SosPanel'
@@ -18,9 +24,11 @@ import { api } from '../lib/api'
 import type { AttributeMap } from '../lib/attributes'
 import { CATEGORY_META } from '../lib/categories'
 import { useI18n } from '../lib/i18n'
-import { enablePush, pushSupported } from '../lib/push'
+import { maskPhone } from '../lib/phone'
+import { enablePush, inAppPath, pushSupported } from '../lib/push'
 import { STATUS_META } from '../lib/status'
 import { supabase } from '../lib/supabase'
+import { fmtPkTime } from '../lib/time'
 import type { AppNotification, MyReport, ReportStatus } from '../lib/types'
 
 // ---------------------------------------------------------------- data shapes
@@ -311,7 +319,7 @@ function ReportCard({ r, flash, onOpen }: { r: ReportRow; flash: boolean; onOpen
                 {r.food_servings ? <span className="rounded-full px-2 py-0.5" style={{ background: CATEGORY_META.food.soft }}>{t('auth.servings', { n: r.food_servings })}</span> : null}
                 {r.safe_until ? (
                   <span className="rounded-full px-2 py-0.5" style={{ background: CATEGORY_META.food.soft }}>
-                    {t('auth.safeUntil', { time: new Date(r.safe_until).toLocaleTimeString(lang === 'ur' ? 'ur-PK' : 'en-PK', { hour: 'numeric', minute: '2-digit' }) })}
+                    {t('auth.safeUntil', { time: fmtPkTime(r.safe_until) })}
                   </span>
                 ) : null}
               </div>
@@ -374,12 +382,62 @@ function NotificationItem({ n, fresh, onOpen }: { n: AppNotification; fresh: boo
   )
 }
 
+/** Guest → permanent account on the SAME user id (reports stay theirs). Email confirmation may be required. */
+function GuestUpgrade({ name }: { name: string }) {
+  const { t } = useI18n()
+  const { upgradeGuest } = useAuth()
+  const [open, setOpen] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [done, setDone] = useState<'sent' | 'saved' | null>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    const clean = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) { setError('auth.needEmail'); return }
+    if (password.length < 6) { setError('auth.needPassword'); return }
+    setBusy(true)
+    try {
+      await upgradeGuest(clean, password, 'citizen', name)
+      const { data } = await supabase.auth.getUser()
+      setDone(data.user?.email?.toLowerCase() === clean.toLowerCase() ? 'saved' : 'sent')
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done) return <Notice tone="success">{done === 'saved' ? t('auth.upgradeDone') : t('auth.upgradeSent')}</Notice>
+  return (
+    <Notice tone="warn" icon={UserPlus}>
+      <div className="font-bold">{t('auth.upgradeTitle')}</div>
+      <div className="text-sm">{t('auth.guestHint')}</div>
+      {!open ? (
+        <Button size="sm" icon={Mail} className="mt-2" onClick={() => setOpen(true)}>{t('auth.upgradeBtn')}</Button>
+      ) : (
+        <form onSubmit={submit} className="mt-3 space-y-3" noValidate>
+          <TextField id="up-email" icon={Mail} label={t('auth.email')} type="email" inputMode="email" autoComplete="email"
+            value={email} onChange={(e) => setEmail(e.target.value)} ltr placeholder="name@example.com" />
+          <TextField id="up-password" icon={KeyRound} label={t('auth.password')} type="password" autoComplete="new-password"
+            value={password} onChange={(e) => setPassword(e.target.value)} ltr hint={t('auth.passwordHint')} />
+          <ErrorBanner error={error} onDismiss={() => setError(null)} />
+          <Button type="submit" icon={UserPlus} loading={busy} className="w-full">{t('auth.createAccount')}</Button>
+        </form>
+      )}
+    </Notice>
+  )
+}
+
 // ---------------------------------------------------------------- page
 type Tab = 'reports' | 'alerts'
 
 export default function MePage() {
   const { t } = useI18n()
-  const { user, profile, role, isAnonymous, orgs } = useAuth()
+  const { user, profile, role, isAnonymous, orgs, signOut } = useAuth()
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const uid = user?.id
@@ -481,15 +539,18 @@ export default function MePage() {
   const RoleIcon = roleMeta.icon
   const displayName = isAnonymous ? t('auth.guest') : profile?.display_name || user?.email || t('auth.guest')
   const isOrgRole = role === 'ngo' || role === 'responder'
+  const ownPhone = profile && profile.id === uid ? maskPhone(profile.phone) : null
 
   function openNotification(n: AppNotification) {
-    const url = typeof n.data?.url === 'string' ? n.data.url : null
-    if (url && url.startsWith('/')) nav(url)
+    // §4.5: data.path (app-relative); older rows carry data.url (may include /app)
+    const raw = typeof n.data?.path === 'string' ? n.data.path : typeof n.data?.url === 'string' ? n.data.url : null
+    const url = inAppPath(raw)
+    if (url) nav(url)
     else if (n.cluster_id) nav(`/pin/${n.cluster_id}`)
   }
 
   return (
-    <div className="min-h-full bg-slate-50">
+    <div className="min-h-full bg-bg">
       <AppHeader />
       <main className="mx-auto max-w-xl space-y-4 px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
         {/* who am I */}
@@ -500,31 +561,48 @@ export default function MePage() {
           <div className="min-w-0 flex-1">
             <div className="truncate text-lg font-bold">{displayName}</div>
             <div className="text-sm font-semibold" style={{ color: roleMeta.color }}>{t(`auth.role_${role ?? 'citizen'}`)}</div>
+            {ownPhone && (
+              <div className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
+                <span dir="ltr" className="font-latin">{ownPhone}</span>
+                {profile?.phone_verified_at && (
+                  <span className="inline-flex items-center gap-1 font-semibold text-safe" title={t('auth.phoneVerified')}>
+                    <BadgeCheck className="size-4" /><span className="sr-only">{t('auth.phoneVerified')}</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </section>
 
-        {isAnonymous && (
-          <Notice tone="warn" icon={UserPlus}>
-            <div className="text-sm">{t('auth.guestHint')}</div>
-            <Button size="sm" icon={UserPlus} className="mt-2" onClick={() => nav('/login?tab=signup')}>{t('auth.createAccount')}</Button>
-          </Notice>
-        )}
+        {/* the real name only: never save the word "Guest" as the account name */}
+        {isAnonymous && <GuestUpgrade name={profile?.display_name?.trim() ?? ''} />}
 
-        {(isOrgRole || role === 'admin') && (
+        {(isOrgRole || role === 'admin' || role === 'command') && (
           <div className="grid grid-cols-2 gap-2">
             {isOrgRole && (
               <Button variant="secondary" icon={Building2} onClick={() => nav('/org/register')}>
                 {t('auth.myOrgs')}{orgs.length ? ` (${orgs.length})` : ''}
               </Button>
             )}
-            <Button variant="secondary" icon={LayoutDashboard} onClick={() => nav('/dashboard')} className={clsx(!isOrgRole && 'col-span-2')}>
-              {t('auth.openDashboard')}
-            </Button>
+            {role === 'command' ? (
+              <Button variant="secondary" icon={RadioTower} onClick={() => nav('/command')} className="col-span-2">
+                {t('auth.role_command')}
+              </Button>
+            ) : (
+              <Button variant="secondary" icon={LayoutDashboard} onClick={() => nav('/dashboard')} className={clsx(!isOrgRole && 'col-span-2')}>
+                {t('auth.openDashboard')}
+              </Button>
+            )}
           </div>
         )}
 
         {/* women's safety SOS: hold-to-start button, how it works, triggers, my SOS log */}
         <SosPanel uid={uid} notifications={notifs} />
+
+        {/* Pukaar mounts (§6.2): Hamdard voice picker (W3), blood donor card (W8), location mode (W2) */}
+        <HamdardSettings />
+        <DonorCard />
+        <LocationModeChip variant="settings" />
 
         {/* alert settings */}
         <section className="rounded-3xl bg-white px-3 py-1 shadow-sm ring-1 ring-slate-200" aria-label={t('auth.settings')}>
@@ -578,10 +656,15 @@ export default function MePage() {
           <ul className="space-y-2">
             {notifs.map((n) => (
               <NotificationItem key={n.id} n={n} fresh={!n.read_at || freshIds.has(n.id)}
-                onOpen={n.cluster_id || typeof n.data?.url === 'string' ? () => openNotification(n) : undefined} />
+                onOpen={n.cluster_id || typeof n.data?.url === 'string' || typeof n.data?.path === 'string' ? () => openNotification(n) : undefined} />
             ))}
           </ul>
         )}
+
+        <Button variant="secondary" size="lg" icon={LogOut} className="w-full"
+          onClick={() => { void signOut().then(() => nav('/login', { replace: true })) }}>
+          {t('auth.signOut')}
+        </Button>
       </main>
     </div>
   )

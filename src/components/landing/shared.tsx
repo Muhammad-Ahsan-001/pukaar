@@ -94,7 +94,7 @@ export function SectionHead({ eyebrow, titleKey, subKey, className }: {
   return (
     <Reveal className={clsx('mx-auto max-w-2xl text-center', className)}>
       {eyebrow}
-      <Bi as="h2" k={titleKey} className="text-3xl font-black tracking-tight text-slate-800 sm:text-4xl" />
+      <Bi as="h2" k={titleKey} className="text-3xl font-black tracking-tight text-ink sm:text-4xl" />
       {subKey && <p className="mt-3 text-base text-slate-600 sm:text-lg">{t(subKey)}</p>}
     </Reveal>
   )

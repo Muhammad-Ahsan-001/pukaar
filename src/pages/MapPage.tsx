@@ -7,6 +7,7 @@ import { AppHeader } from '../components/layout/AppHeader'
 import { ActionBar, LocateButton } from '../components/map/ActionBar'
 import { CategoryFilter } from '../components/map/CategoryFilter'
 import { CoachMark, coachSeen, markCoachSeen } from '../components/map/CoachMark'
+import { LocationModeChip } from '../components/location'
 import { DigestButton } from '../components/map/DigestButton'
 import type { MapCanvasProps } from '../components/map/MapCanvas'
 import { loadMapCanvas } from '../components/map/loadMapCanvas'
@@ -16,7 +17,8 @@ import { Spinner } from '../components/ui'
 import { VoiceGuide } from '../components/voice/VoiceGuide'
 import { config } from '../config'
 import { useClusters } from '../hooks/useClusters'
-import { useGeolocation, type GeoFix } from '../hooks/useGeolocation'
+import type { GeoFix, GeoState } from '../hooks/useGeolocation'
+import { useLocationModeFull } from '../hooks/useLocationMode'
 import { api } from '../lib/api'
 import { URGENCY_META } from '../lib/categories'
 import { useI18n } from '../lib/i18n'
@@ -179,16 +181,38 @@ export default function MapPage() {
     panToPin(gmap, selectedPin, dir)
   }, [gmap, selectedId, selectedPin, dir])
 
-  // ---- location ----
-  const geo = useGeolocation()
-  const { locate } = geo
+  // ---- location (docs/CONTRACT-PUKAAR.md §6.3): Islamabad demo pin or my real location, never raw GPS here ----
+  const loc = useLocationModeFull()
+  const { mode, gps, gpsState, demoPin, locateOnce } = loc
+  const inMine = mode === 'my_location'
+  const gpsLat = gps?.lat
+  const gpsLng = gps?.lng
+  const gpsAcc = gps?.accuracy_m
+  /** blue "you are here" dot: real GPS in my-location mode only */
+  const gpsFix = useMemo<GeoFix | null>(
+    () => (inMine && gpsLat !== undefined && gpsLng !== undefined
+      ? { lat: gpsLat, lng: gpsLng, accuracy: gpsAcc ?? 0, at: Date.now() }
+      : null),
+    [inMine, gpsLat, gpsLng, gpsAcc],
+  )
+  /** "near me" for distances, digest and the report fallback: the demo pin in Islamabad mode */
+  const userPos = useMemo<LatLng | null>(
+    () => (inMine ? (gpsLat !== undefined && gpsLng !== undefined ? { lat: gpsLat, lng: gpsLng } : null) : { lat: demoPin.lat, lng: demoPin.lng }),
+    [inMine, gpsLat, gpsLng, demoPin.lat, demoPin.lng],
+  )
+  const nearFix = useMemo<GeoFix | null>(
+    () => gpsFix ?? (inMine ? null : { lat: demoPin.lat, lng: demoPin.lng, accuracy: 0, at: 0 }),
+    [gpsFix, inMine, demoPin.lat, demoPin.lng],
+  )
+
   const lastPushed = useRef(0)
-  const pushLocation = useCallback((f: GeoFix) => {
+  // feeds "nearby" alerts with the real position (my-location mode only); failures are harmless
+  useEffect(() => {
+    if (!inMine || gpsLat === undefined || gpsLng === undefined) return
     if (Date.now() - lastPushed.current < LOCATION_PUSH_EVERY_MS) return
     lastPushed.current = Date.now()
-    // feeds "nearby" alerts; failures are harmless
-    api.updateMyLocation(f.lat, f.lng).catch(() => { lastPushed.current = 0 })
-  }, [])
+    api.updateMyLocation(gpsLat, gpsLng).catch(() => { lastPushed.current = 0 })
+  }, [inMine, gpsLat, gpsLng])
 
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | null>(null)
@@ -199,35 +223,41 @@ export default function MapPage() {
   }, [])
   useEffect(() => () => { if (toastTimer.current !== null) window.clearTimeout(toastTimer.current) }, [])
 
-  const userAsked = useRef(false)
+  const locateState: GeoState = inMine ? gpsState : 'idle'
   const onLocate = useCallback(async () => {
-    userAsked.current = true
-    const f = await locate()
-    if (!f) return
-    pushLocation(f)
-    gmap?.flyTo([f.lat, f.lng], Math.max(gmap.getZoom(), 15), { duration: 0.6 })
-  }, [locate, gmap, pushLocation])
+    if (!inMine) {
+      // Islamabad mode: back to the demo report pin
+      gmap?.flyTo([demoPin.lat, demoPin.lng], Math.max(gmap.getZoom(), 15), { duration: 0.6 })
+      return
+    }
+    const r = await locateOnce(8000)
+    if (r.fix) {
+      gmap?.flyTo([r.fix.lat, r.fix.lng], Math.max(gmap.getZoom(), 15), { duration: 0.6 })
+      return
+    }
+    showToast(r.error === 'denied' ? t('map.locationDenied') : t('map.locationUnavailable'))
+  }, [inMine, gmap, demoPin.lat, demoPin.lng, locateOnce, showToast, t])
+  const locateForDigest = useCallback(async (): Promise<GeoFix | null> => {
+    if (!inMine) return { lat: demoPin.lat, lng: demoPin.lng, accuracy: 0, at: Date.now() }
+    const r = await locateOnce(8000)
+    return r.fix ? { lat: r.fix.lat, lng: r.fix.lng, accuracy: r.fix.accuracy_m, at: Date.now() } : null
+  }, [inMine, demoPin.lat, demoPin.lng, locateOnce])
 
+  // follow the mode: my location → fly to the first fix (demo units 1-4 km around stay in view);
+  // switching back to Islamabad → fly to the demo pin. Never while a pin or the report sheet is open.
+  const flownFor = useRef<string>('')
   useEffect(() => {
-    if (!userAsked.current) return
-    if (geo.state === 'denied') { userAsked.current = false; showToast(t('map.locationDenied')) }
-    else if (geo.state === 'unavailable') { userAsked.current = false; showToast(t('map.locationUnavailable')) }
-    else if (geo.state === 'ok') userAsked.current = false
-  }, [geo.state, showToast, t])
-
-  // quietly show the blue dot if location permission was already granted (no prompt)
-  useEffect(() => {
-    let cancelled = false
-    const perms = navigator.permissions
-    if (!perms?.query) return
-    perms.query({ name: 'geolocation' as PermissionName })
-      .then((s) => {
-        if (cancelled || s.state !== 'granted') return
-        void locate().then((f) => { if (f && !cancelled) pushLocation(f) })
-      })
-      .catch(() => { /* Permissions API not supported for geolocation */ })
-    return () => { cancelled = true }
-  }, [locate, pushLocation])
+    if (!gmap || selectedId || isReport) return
+    const key = inMine ? (gpsLat !== undefined && gpsLng !== undefined ? 'mine' : '') : 'isb'
+    if (!key || flownFor.current === key) return
+    const first = flownFor.current === ''
+    flownFor.current = key
+    if (key === 'mine' && gpsLat !== undefined && gpsLng !== undefined) {
+      gmap.flyTo([gpsLat, gpsLng], Math.max(gmap.getZoom(), 13), { duration: 0.6 })
+    } else if (key === 'isb' && !first) {
+      gmap.flyTo([demoPin.lat, demoPin.lng], 13, { duration: 0.6 })
+    }
+  }, [gmap, selectedId, isReport, inMine, gpsLat, gpsLng, demoPin.lat, demoPin.lng])
 
   // ---- report flow ----
   useEffect(() => {
@@ -251,12 +281,6 @@ export default function MapPage() {
     }
   }, [refreshPin])
 
-  const fixLat = geo.fix?.lat
-  const fixLng = geo.fix?.lng
-  const userPos = useMemo(
-    () => (fixLat !== undefined && fixLng !== undefined ? { lat: fixLat, lng: fixLng } : null),
-    [fixLat, fixLng],
-  )
   // ---- first-run coach mark on the mic (after onboarding: location.state.firstRun; otherwise once per device) ----
   const firstRun = Boolean((location.state as { firstRun?: boolean } | null)?.firstRun)
   const [coach, setCoach] = useState(() => firstRun || !coachSeen())
@@ -265,7 +289,7 @@ export default function MapPage() {
     setCoach(false)
     // drop the one-shot router state so a reload does not show the coach mark again
     if ((window.history.state as { usr?: { firstRun?: boolean } } | null)?.usr?.firstRun) {
-      navRef.current(window.location.pathname + window.location.search, { replace: true, state: null })
+      navRef.current((window.location.pathname.replace(/^\/app(?=\/|$)/, '') || '/') + window.location.search, { replace: true, state: null })
     }
   }, [])
   const showCoach = coach && !isReport && !selectedId
@@ -291,7 +315,7 @@ export default function MapPage() {
           selectedId={selectedId}
           highlighted={highlighted}
           lowEnd={LOW_END}
-          fix={geo.fix}
+          fix={gpsFix}
           youAreHere={t('map.youAreHere')}
           onSelect={onSelect}
           onMoveEnd={onMoveEnd}
@@ -317,7 +341,9 @@ export default function MapPage() {
           <span data-awaaz-sos="" className="pointer-events-auto inline-flex" onPointerDownCapture={stopVoice}>
             <SosButton size={60} className="[&>[role=status]]:start-0" />
           </span>
-          <div className="flex min-w-0 flex-1 justify-center pt-1.5">
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-2 pt-1.5">
+            {/* where reports go: Islamabad demo pin ↔ my location (W2); also shows GPS / demo responder state */}
+            <LocationModeChip variant="map" />
             {error && (
               <div role="alert" className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-white py-1 ps-3 pe-1 text-sm font-semibold text-red-700 shadow">
                 <TriangleAlert className="size-5 shrink-0" />
@@ -361,7 +387,7 @@ export default function MapPage() {
             {live && <span>{t('map.live')}</span>}
             <span className="font-latin text-slate-500">· {t('map.pinsCount', { n: pins.length })}</span>
           </span>
-          <LocateButton state={geo.state} onLocate={() => void onLocate()} className="pointer-events-auto" />
+          <LocateButton state={locateState} demo={!inMine} onLocate={() => void onLocate()} className="pointer-events-auto" />
         </div>
       )}
 
@@ -379,8 +405,8 @@ export default function MapPage() {
           <DigestSheet
             onClose={closeDigest}
             pins={allPins}
-            userFix={geo.fix}
-            locate={locate}
+            userFix={nearFix}
+            locate={locateForDigest}
             mapCenter={view.center}
             onPickCategory={digestPickCategory}
             onOpenPin={digestOpenPin}
@@ -409,14 +435,14 @@ export default function MapPage() {
             open={isReport}
             mode={reportMode}
             onClose={closeToMap}
-            mapCenter={view.center}
+            mapCenter={loc.reportPoint ?? view.center}
             onDone={onReportDone}
           />
         </Suspense>
       )}
       {selectedId && (
         <Suspense fallback={null}>
-          <PinSheet clusterId={selectedId} pin={selectedPin} onClose={closeToMap} userLocation={userPos} />
+          <PinSheet clusterId={selectedId} pin={selectedPin} onClose={closeToMap} userLocation={userPos} directionsFrom={gpsFix} />
         </Suspense>
       )}
     </div>

@@ -35,7 +35,14 @@ export function BaseMap({
       minZoom={4}
       maxZoom={19}
     >
-      <TileLayer url={config.tiles.url} attribution={config.tiles.attribution} maxZoom={19} detectRetina={false} />
+      <TileLayer
+        url={config.tiles.url}
+        attribution={config.tiles.attribution}
+        maxZoom={19}
+        detectRetina={false}
+        // default OSM tiles get a soft, calm light look (DECISIONS: CARTO Positron only via VITE_MAP_TILE_URL)
+        className={config.tiles.softFilter ? 'awz-tiles-soft' : undefined}
+      />
       <MapEvents onMoveEnd={onMoveEnd} onClick={onClick} />
       {children}
     </MapContainer>

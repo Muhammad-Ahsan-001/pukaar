@@ -13,6 +13,7 @@ import type { AttributeMap, ChatTurn, UserUrgency } from './attributes'
 import { translate } from './i18n'
 import { MediaUploadError, uploadAudio, uploadImages } from './media'
 import { STATUS_META } from './status'
+import type { LocationMode, LocationSource, ReportChannel } from './contract'
 import { supabase } from './supabase'
 import type { Category, Lang, ProcessReportRequest, ProcessReportResponse } from './types'
 import { createStore, del, entries, set, type UseStore } from 'idb-keyval'
@@ -33,7 +34,7 @@ export interface QueueInput {
   lat?: number
   lng?: number
   accuracy_m?: number
-  location_source?: 'gps' | 'map' | 'geocoded'
+  location_source?: LocationSource
   address_text?: string
   user_urgency?: UserUrgency
   attributes?: AttributeMap
@@ -45,6 +46,10 @@ export interface QueueInput {
   image_paths?: string[]
   intake_session_id?: string
   category_hint?: Category
+  /** Pukaar (contract §10.2): when the report was captured (relative durations count from here, AUDIT T5) */
+  captured_at?: string
+  channel?: ReportChannel
+  location_mode?: LocationMode
 }
 
 /** A blob as stored: Blob where IndexedDB accepts it, raw bytes on engines that refuse Blobs (old WebViews). */
@@ -270,6 +275,10 @@ async function prepare(item: StoredItem): Promise<ProcessReportRequest> {
     intake_session_id: item.intake_session_id,
     image_paths: item.image_paths?.length ? item.image_paths : undefined,
     category_hint: item.category_hint,
+    // the server clamps it to the last 24 h; created_at is the capture time for items queued before Pukaar
+    captured_at: item.captured_at ?? item.created_at,
+    channel: item.channel,
+    location_mode: item.location_mode,
     lat: item.lat,
     lng: item.lng,
     accuracy_m: item.accuracy_m,

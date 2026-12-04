@@ -2,7 +2,10 @@
 // Every task runs on OpenAI: MODELS.<task>.primary, then MODELS.<task>.fallback on failure / timeout / invalid output.
 // Prompts are tuned for Islamabad / Rawalpindi: Urdu script, Roman Urdu, Punjabi, English and code-switching.
 
-import { MODELS, OPENAI_BASE } from './models.ts'
+import { AiError, withFallback } from './aiCore.ts'
+import { EFFORT, MODELS, OPENAI_BASE } from './models.ts'
+import { pkNow } from './time.ts'
+import { stripPhones } from './trace.ts'
 import { AI_TIMEOUT_MS, FOOD_DEFAULT_SAFE_HOURS } from './config.ts'
 import { embeddings, OpenAIError, outputText, responsesJson, speech, transcription, type InputContent, type Usage } from './openai.ts'
 import {
@@ -29,60 +32,11 @@ import {
 
 export type { AiMeta, DigestPin, Extraction, PhotoCheck, Provider, VerificationInput } from './types.ts'
 
-/** Thrown when both the primary and the fallback model failed for a task. */
-export class AiError extends Error {
-  task: string
-  constructor(task: string, message: string) {
-    super(`ai ${task}: ${message}`)
-    this.name = 'AiError'
-    this.task = task
-  }
-}
-
-// ======================================================================= shared fallback helper
-
-interface TaskModels { primary: string; fallback: string }
+// AiError + withFallback live in aiCore.ts (quota/billing = fatal, no fallback model). Re-exported for old importers.
+export { AiError } from './aiCore.ts'
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
-}
-
-/**
- * Run `run(model, isFallback)` on the task's primary OpenAI model; on any error (timeout, 429/5xx after the
- * low-level retry, refusal, truncated or invalid JSON, failed validation) run it again on the fallback model.
- */
-async function withFallback<T>(
-  task: string,
-  models: TaskModels,
-  run: (model: string, isFallback: boolean) => Promise<T>,
-): Promise<{ value: T; meta: AiMeta }> {
-  const t0 = Date.now()
-  let firstError: unknown
-  try {
-    const value = await run(models.primary, false)
-    return { value, meta: { provider: 'openai', model: models.primary, fallback: false, ms: Date.now() - t0 } }
-  } catch (e) {
-    firstError = e
-  }
-  const fatal = firstError instanceof OpenAIError && firstError.fatal
-  const sameModelBadRequest = models.fallback === models.primary && firstError instanceof OpenAIError && firstError.status === 400
-  if (!fatal && !sameModelBadRequest) {
-    console.warn(`[ai] ${task}: ${models.primary} failed (${errText(firstError)}) -> fallback ${models.fallback}`)
-    try {
-      const value = await run(models.fallback, true)
-      return { value, meta: { provider: 'openai', model: models.fallback, fallback: true, ms: Date.now() - t0 } }
-    } catch (e2) {
-      // GEMINI_FALLBACK_HOOK: this is the single place a third-tier Gemini fallback plugs in (not wired by user
-      // decision — OpenAI only for now). When enabled: if Deno.env GEMINI_API_KEY is set, call a `_shared/gemini.ts`
-      // adapter with MODELS.<task>.gemini (same instructions + JSON schema via generationConfig.responseJsonSchema,
-      // audio/images as inline_data, embeddings via gemini-embedding-001 outputDimensionality 1536) and return
-      // meta { provider: 'gemini', model: MODELS.<task>.gemini, fallback: true }. The `fatal` branch above (bad or
-      // missing OpenAI key) should also route here instead of throwing. Embedding vectors from Gemini must be stored
-      // with their own embedding_model (never compared with OpenAI vectors).
-      throw new AiError(task, `${models.primary}: ${errText(firstError)} | ${models.fallback}: ${errText(e2)}`)
-    }
-  }
-  throw new AiError(task, `${models.primary}: ${errText(firstError)}`)
 }
 
 // ======================================================================= small helpers
@@ -142,9 +96,8 @@ const STT_FALLBACK_PROMPT =
   'Islamabad, Rawalpindi, G-9, F-7, I-8, Saddar, Committee Chowk, Rescue 1122, gutter, manhole, nala, WASA, CDA.'
 
 function langOrder(hint?: 'ur' | 'en' | 'pa' | 'auto'): string[] {
-  const base = ['ur', 'pa', 'en']
-  if (!hint || hint === 'auto') return base
-  return [hint, ...base.filter((l) => l !== hint)]
+  // gpt-transcribe takes languages[] ['ur','en'] (contract §7); Punjabi / Pothwari speech is transcribed as Urdu
+  return hint === 'en' ? ['en', 'ur'] : ['ur', 'en']
 }
 
 function detectLanguage(codes: string[], text: string, hint?: string): 'ur' | 'pa' | 'en' | 'mixed' {
@@ -169,13 +122,14 @@ export async function transcribe(
   audio: Uint8Array,
   mime: string,
   hintLang?: 'ur' | 'en' | 'pa' | 'auto',
+  o: { timeoutMs?: number } = {},
 ): Promise<{ text: string; language: string; meta: AiMeta }> {
   if (!audio?.byteLength) throw new AiError('transcribe', 'empty audio')
   const { value, meta } = await withFallback('transcribe', MODELS.stt, async (model, isFallback) => {
-    const opts = { timeoutMs: AI_TIMEOUT_MS.transcribe, label: `transcribe:${model}` }
+    const opts = { timeoutMs: o.timeoutMs ?? AI_TIMEOUT_MS.transcribe, label: `transcribe:${model}` }
     if (isFallback || !model.startsWith('gpt-transcribe')) {
-      // older single-language models: let them auto-detect, bias vocabulary via prompt
-      return await transcription(model, audio, mime, { prompt: STT_FALLBACK_PROMPT }, opts)
+      // older single-language models (contract §7: fallback with language 'ur'), vocabulary via prompt
+      return await transcription(model, audio, mime, { language: hintLang === 'en' ? 'en' : 'ur', prompt: STT_FALLBACK_PROMPT }, opts)
     }
     let languages = langOrder(hintLang)
     let keywords: string[] | undefined = STT_KEYWORDS
@@ -184,7 +138,7 @@ export async function transcribe(
         return await transcription(model, audio, mime, { languages, keywords }, opts)
       } catch (e) {
         if (!(e instanceof OpenAIError) || e.status !== 400 || attempt >= 2) throw e
-        if (/language/i.test(e.message) && languages.includes('pa')) languages = languages.filter((l) => l !== 'pa')
+        if (/language/i.test(e.message) && languages.length > 1) languages = languages.slice(0, 1)
         else if (/keyword/i.test(e.message) && keywords) keywords = undefined
         else throw e
       }
@@ -200,7 +154,7 @@ const EXTRACTION_SCHEMA = {
   additionalProperties: false,
   required: [
     'language', 'is_spam', 'spam_reason', 'category', 'urgency', 'location_hints', 'title_en', 'title_ur',
-    'summary_en', 'summary_ur', 'canonical_en', 'food', 'confidence_notes',
+    'summary_en', 'summary_ur', 'canonical_en', 'food', 'confidence_notes', 'facts',
   ],
   properties: {
     language: { type: 'string', enum: ['ur', 'pa', 'en', 'mixed'] },
@@ -230,10 +184,24 @@ const EXTRACTION_SCHEMA = {
       ],
     },
     confidence_notes: { type: 'string' },
+    facts: {
+      type: 'array',
+      description: 'facts the citizen stated, as standard snake_case keys (see FACTS)',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['key', 'value', 'unit'],
+        properties: {
+          key: { type: 'string' },
+          value: { type: 'string', description: "digits for numbers, 'yes' / 'no', or short words as said" },
+          unit: { type: ['string', 'null'] },
+        },
+      },
+    },
   },
 }
 
-const EXTRACT_INSTRUCTIONS = `You are the intake analyst for Awaaz, a civic-issue reporting service for Islamabad and Rawalpindi, Pakistan.
+const EXTRACT_INSTRUCTIONS = `You are the intake analyst for Pukaar, a civic-issue reporting service for Islamabad and Rawalpindi, Pakistan.
 Citizens (many cannot read or write) report local problems by voice note (already transcribed for you), typed text, or photo.
 Turn ONE report into ONE JSON object that matches the schema exactly.
 
@@ -248,7 +216,8 @@ CATEGORY (exactly one — the one a responder would act on)
 - flood: waterlogging, flooded street or underpass, nala / nullah overflow, rain water entering homes, people or cars stuck in water.
 - water: drinking-water supply cut or low pressure, dirty / smelly / contaminated tap water, burst or leaking water pipe, sewage mixing into the water line.
 - food: surplus food available to donate (wedding, event, restaurant, caterer) OR people in hunger / food need.
-- health: medical emergency, injured or unconscious person, accident victims, dengue / mosquito breeding, disease outbreak, someone needing an ambulance or urgent medicine.
+- accident: road / traffic accident — vehicle collision, car / bike / rickshaw overturned or hit, someone run over, people injured or trapped in a crash (hadsa, takkar, accident, gaari ulat gayi).
+- health: medical emergency NOT from a road accident — unconscious or not-breathing person, heart attack, labour, heat stroke, a fall at home, dengue / mosquito breeding, disease outbreak, someone needing an ambulance.
 - safety: crime, theft, snatching, harassment, violence, fights, threats, suspicious activity, missing child.
 - other: a genuine local civic issue that fits none of the above (garbage not collected, streetlight off, stray dogs, encroachment, noise).
 If the app gives a category hint (the icon the user tapped), use it when plausible; override it when the words clearly say otherwise.
@@ -275,69 +244,112 @@ FIELDS
 - is_spam / spam_reason: is_spam = true for jokes, pranks, insults or abuse, advertisements, gibberish, test messages, or anything that is not a real local issue (political opinion, national news, personal chat). spam_reason = short English reason, else null. A real issue told angrily or rudely is NOT spam; short or vague but plausible reports are NOT spam. For spam use category "other", urgency "low", food null.
 - food: ONLY for category "food" when food is on offer: food_type (short English, e.g. "biryani and naan"), servings_estimate (integer number of people it can feed; use the stated number; 1 deg ≈ 50, 1 tray ≈ 10), safe_hours (hours it stays safe: cooked rice / meat / curry at room temperature ≈ 4, bread / dry items ≈ 8, packaged ≈ 24; less in hot weather). For a hunger need or any other category: null.
 - confidence_notes: one short English line on what is uncertain (vague location, ambiguous category, noisy transcript) or "clear".
+- facts: only what the citizen actually said (never guess), one item per fact, standard keys: food -> food_type, servings (unit "persons"), safe_for (the duration or time as said, e.g. "6 ghante", "raat 10 baje tak"), pickup_window, veg, packaging; fire -> people_trapped, spreading, building_type, floor, gas_cylinders; accident -> injured_count (unit "persons"), conscious, heavy_bleeding, vehicles_count, road_blocked; hazard -> hazard_type, risk_children, risk_traffic; safety -> happening_now, weapon, suspect_present, safe_to_talk; water -> issue_type, households_affected (unit "households"), since_when; health -> what_happening, people_affected (unit "persons"), conscious, breathing, heavy_bleeding; flood -> water_depth, people_stranded, water_rising. Yes / no facts use "yes" / "no" ("behosh" = conscious "no", "khoon beh raha hai" = heavy_bleeding "yes"). Numbers as digits. Empty array when nothing specific was said.
+- PRIVACY: never copy a phone number, CNIC or any long digit string into title_*, summary_*, canonical_en or facts (titles and summaries are shown on a public map). Write "a contact number was given" instead.
+- TIME: the current Pakistan time is given in the input. Never convert times yourself; copy durations and clock times into facts exactly as said.
 
 EXAMPLES
 Input: Voice note transcript: """Street 5 ke school ke bahar gutter khula hai"""
-Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"hazard","urgency":"high","location_hints":["Street 5","school"],"title_en":"Open manhole outside Street 5 school","title_ur":"گلی 5 کے اسکول کے باہر کھلا گٹر","summary_en":"A manhole outside the school on Street 5 has no cover. Children could fall in.","summary_ur":"گلی نمبر 5 میں اسکول کے باہر گٹر کھلا ہے۔ بچے گر سکتے ہیں۔","canonical_en":"open manhole near school, street 5","food":null,"confidence_notes":"sector not mentioned"}
+Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"hazard","urgency":"high","location_hints":["Street 5","school"],"title_en":"Open manhole outside Street 5 school","title_ur":"گلی 5 کے اسکول کے باہر کھلا گٹر","summary_en":"A manhole outside the school on Street 5 has no cover. Children could fall in.","summary_ur":"گلی نمبر 5 میں اسکول کے باہر گٹر کھلا ہے۔ بچے گر سکتے ہیں۔","canonical_en":"open manhole near school, street 5","food":null,"confidence_notes":"sector not mentioned","facts":[]}
 
 Input: Typed text: """open manhole near the school on Street 5"""
-Output: {"language":"en","is_spam":false,"spam_reason":null,"category":"hazard","urgency":"high","location_hints":["Street 5","school"],"title_en":"Open manhole near Street 5 school","title_ur":"گلی 5 کے اسکول کے پاس کھلا گٹر","summary_en":"There is an open manhole near the school on Street 5, a danger to children and passers-by.","summary_ur":"گلی نمبر 5 پر اسکول کے پاس گٹر کھلا ہے، بچوں اور راہگیروں کے لیے خطرہ ہے۔","canonical_en":"open manhole near school, street 5","food":null,"confidence_notes":"sector not mentioned"}
+Output: {"language":"en","is_spam":false,"spam_reason":null,"category":"hazard","urgency":"high","location_hints":["Street 5","school"],"title_en":"Open manhole near Street 5 school","title_ur":"گلی 5 کے اسکول کے پاس کھلا گٹر","summary_en":"There is an open manhole near the school on Street 5, a danger to children and passers-by.","summary_ur":"گلی نمبر 5 پر اسکول کے پاس گٹر کھلا ہے، بچوں اور راہگیروں کے لیے خطرہ ہے۔","canonical_en":"open manhole near school, street 5","food":null,"confidence_notes":"sector not mentioned","facts":[]}
 
 Input: Voice note transcript: """Assalam o alaikum hum caterer hain, shadi ka khana bach gaya hai, biryani aur qorma, takreeban 120 logon ka, F-10 Markaz ke Al Noor marquee pe hai, koi NGO utha le"""
-Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"food","urgency":"medium","location_hints":["Al Noor marquee","F-10 Markaz","Islamabad"],"title_en":"Wedding food for 120 at Al Noor marquee","title_ur":"النور مارکی میں 120 افراد کا شادی کا کھانا","summary_en":"A caterer has leftover wedding biryani and qorma for about 120 people at Al Noor marquee, F-10 Markaz, ready for pickup.","summary_ur":"ایف ٹین مرکز کے النور مارکی میں تقریباً 120 لوگوں کے لیے شادی کا بچا ہوا بریانی اور قورمہ موجود ہے۔","canonical_en":"surplus food at al noor marquee, f-10 markaz","food":{"food_type":"biryani and qorma","servings_estimate":120,"safe_hours":4},"confidence_notes":"clear"}
+Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"food","urgency":"medium","location_hints":["Al Noor marquee","F-10 Markaz","Islamabad"],"title_en":"Wedding food for 120 at Al Noor marquee","title_ur":"النور مارکی میں 120 افراد کا شادی کا کھانا","summary_en":"A caterer has leftover wedding biryani and qorma for about 120 people at Al Noor marquee, F-10 Markaz, ready for pickup.","summary_ur":"ایف ٹین مرکز کے النور مارکی میں تقریباً 120 لوگوں کے لیے شادی کا بچا ہوا بریانی اور قورمہ موجود ہے۔","canonical_en":"surplus food at al noor marquee, f-10 markaz","food":{"food_type":"biryani and qorma","servings_estimate":120,"safe_hours":4},"confidence_notes":"clear","facts":[{"key":"food_type","value":"biryani and qorma","unit":null},{"key":"servings","value":"120","unit":"persons"}]}
 
 Input: Typed text: """hahaha mera dost Bilal gadha hai isko pakar lo police wale"""
-Output: {"language":"ur","is_spam":true,"spam_reason":"joke insulting a friend, not a civic issue","category":"other","urgency":"low","location_hints":[],"title_en":"Joke message about a friend","title_ur":"دوست کے بارے میں مذاق","summary_en":"A joke about a friend, not a real local problem.","summary_ur":"یہ دوست کے بارے میں مذاق ہے، کوئی اصل مسئلہ نہیں۔","canonical_en":"joke message","food":null,"confidence_notes":"clear"}
+Output: {"language":"ur","is_spam":true,"spam_reason":"joke insulting a friend, not a civic issue","category":"other","urgency":"low","location_hints":[],"title_en":"Joke message about a friend","title_ur":"دوست کے بارے میں مذاق","summary_en":"A joke about a friend, not a real local problem.","summary_ur":"یہ دوست کے بارے میں مذاق ہے، کوئی اصل مسئلہ نہیں۔","canonical_en":"joke message","food":null,"confidence_notes":"clear","facts":[]}
 
 Input: Voice note transcript: """جی نائن مرکز میں کپڑوں کی دکان میں آگ لگ گئی ہے بہت دھواں ہے جلدی 1122 بھیجیں"""
-Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"fire","urgency":"critical","location_hints":["clothing shop","G-9 Markaz","Islamabad"],"title_en":"Fire in clothing shop, G-9 Markaz","title_ur":"جی نائن مرکز میں کپڑوں کی دکان میں آگ","summary_en":"A clothing shop in G-9 Markaz is on fire with heavy smoke. Rescue 1122 is needed urgently.","summary_ur":"جی نائن مرکز میں کپڑوں کی دکان میں آگ لگی ہے اور بہت دھواں ہے۔ فوری طور پر 1122 کی ضرورت ہے۔","canonical_en":"fire at clothing shop, g-9 markaz","food":null,"confidence_notes":"clear"}
+Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"fire","urgency":"critical","location_hints":["clothing shop","G-9 Markaz","Islamabad"],"title_en":"Fire in clothing shop, G-9 Markaz","title_ur":"جی نائن مرکز میں کپڑوں کی دکان میں آگ","summary_en":"A clothing shop in G-9 Markaz is on fire with heavy smoke. Rescue 1122 is needed urgently.","summary_ur":"جی نائن مرکز میں کپڑوں کی دکان میں آگ لگی ہے اور بہت دھواں ہے۔ فوری طور پر 1122 کی ضرورت ہے۔","canonical_en":"fire at clothing shop, g-9 markaz","food":null,"confidence_notes":"clear","facts":[{"key":"building_type","value":"clothing shop","unit":null}]}
 
 Input: Voice note transcript: """bhai Nullah Leh overflow ho gaya hai near Committee Chowk, do gaariyan phans gayi hain pani mein"""
-Output: {"language":"mixed","is_spam":false,"spam_reason":null,"category":"flood","urgency":"critical","location_hints":["Nullah Leh","Committee Chowk","Rawalpindi"],"title_en":"Nullah Leh overflowing, cars stuck near Committee Chowk","title_ur":"کمیٹی چوک کے پاس نالہ لئی ابل پڑا","summary_en":"Nullah Leh has overflowed near Committee Chowk and two cars are stuck in the water. People may be trapped.","summary_ur":"کمیٹی چوک کے پاس نالہ لئی کا پانی سڑک پر آ گیا ہے اور دو گاڑیاں پانی میں پھنس گئی ہیں۔","canonical_en":"nala overflow near committee chowk, nullah leh","food":null,"confidence_notes":"clear"}
+Output: {"language":"mixed","is_spam":false,"spam_reason":null,"category":"flood","urgency":"critical","location_hints":["Nullah Leh","Committee Chowk","Rawalpindi"],"title_en":"Nullah Leh overflowing, cars stuck near Committee Chowk","title_ur":"کمیٹی چوک کے پاس نالہ لئی ابل پڑا","summary_en":"Nullah Leh has overflowed near Committee Chowk and two cars are stuck in the water. People may be trapped.","summary_ur":"کمیٹی چوک کے پاس نالہ لئی کا پانی سڑک پر آ گیا ہے اور دو گاڑیاں پانی میں پھنس گئی ہیں۔","canonical_en":"nala overflow near committee chowk, nullah leh","food":null,"confidence_notes":"clear","facts":[{"key":"people_stranded","value":"yes","unit":null}]}
+
+Input: Voice note transcript: """Expressway pe accident ho gaya hai, 2 log behosh hain, khoon beh raha hai, Rawal Dam chowk ke paas, mera number 0300 1234567"""
+Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"accident","urgency":"critical","location_hints":["Rawal Dam Chowk","Islamabad Expressway"],"title_en":"Accident on Expressway near Rawal Dam Chowk","title_ur":"راول ڈیم چوک کے پاس ایکسپریس وے پر حادثہ","summary_en":"Road accident on the Expressway near Rawal Dam Chowk: two people unconscious and bleeding. A contact number was given.","summary_ur":"راول ڈیم چوک کے پاس ایکسپریس وے پر حادثہ ہوا ہے، دو لوگ بے ہوش ہیں اور خون بہہ رہا ہے۔","canonical_en":"road accident near rawal dam chowk, expressway","food":null,"confidence_notes":"clear","facts":[{"key":"injured_count","value":"2","unit":"persons"},{"key":"conscious","value":"no","unit":null},{"key":"heavy_bleeding","value":"yes","unit":null}]}
+
+Input: Voice note transcript: """Shaadi hall mein khana bach gaya hai, 80 logon ka hoga, 6 ghante tak theek rahega"""
+Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"food","urgency":"medium","location_hints":["wedding hall"],"title_en":"Leftover wedding food for 80 people","title_ur":"شادی ہال میں 80 لوگوں کا بچا ہوا کھانا","summary_en":"Leftover food from a wedding hall for about 80 people, good for about 6 hours.","summary_ur":"شادی ہال میں تقریباً 80 لوگوں کا کھانا بچا ہے جو 6 گھنٹے تک ٹھیک رہے گا۔","canonical_en":"surplus food at wedding hall","food":{"food_type":"cooked food","servings_estimate":80,"safe_hours":6},"confidence_notes":"exact hall not named","facts":[{"key":"food_type","value":"cooked food","unit":null},{"key":"servings","value":"80","unit":"persons"},{"key":"safe_for","value":"6 ghante","unit":null}]}
 
 Input: Typed text: """I-8/3 mein teen din se pani nahi aa raha"""
-Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"water","urgency":"medium","location_hints":["I-8/3","Islamabad"],"title_en":"No water supply for three days in I-8/3","title_ur":"آئی ایٹ تھری میں تین دن سے پانی بند","summary_en":"Residents of I-8/3 have had no water supply for three days.","summary_ur":"آئی ایٹ تھری میں تین دن سے پانی نہیں آ رہا۔","canonical_en":"water supply cut, i-8/3","food":null,"confidence_notes":"clear"}`
+Output: {"language":"ur","is_spam":false,"spam_reason":null,"category":"water","urgency":"medium","location_hints":["I-8/3","Islamabad"],"title_en":"No water supply for three days in I-8/3","title_ur":"آئی ایٹ تھری میں تین دن سے پانی بند","summary_en":"Residents of I-8/3 have had no water supply for three days.","summary_ur":"آئی ایٹ تھری میں تین دن سے پانی نہیں آ رہا۔","canonical_en":"water supply cut, i-8/3","food":null,"confidence_notes":"clear","facts":[{"key":"issue_type","value":"no water supply","unit":null},{"key":"since_when","value":"teen din","unit":null}]}`
 
-function buildExtractInput(input: {
+export interface ExtractedFact { key: string; value: string; unit: string | null }
+/** Extraction + the facts the citizen stated (written to report_attributes by the pipeline). */
+export type ExtractionPlus = Extraction & { facts: ExtractedFact[] }
+
+export interface ExtractInput {
   text?: string
   transcript?: string
   uiLanguage: 'ur' | 'en'
   addressText?: string
   categoryHint?: string
-}): string {
+  /** what a vision model saw in the photo (photo-only or photo + words) */
+  photoNotes?: string
+  /** per model attempt (report critical path: 6 s; background: AI_TIMEOUT_MS.extract) */
+  timeoutMs?: number
+  effort?: 'none' | 'low'
+}
+
+function buildExtractInput(input: ExtractInput): string {
   const lines: string[] = []
+  lines.push(`Current time in Pakistan: ${pkNow().label}`)
   lines.push(`App language of the user: ${input.uiLanguage === 'ur' ? 'Urdu' : 'English'}`)
   if (input.categoryHint && isCategory(input.categoryHint)) lines.push(`Category hint (icon the user tapped): ${input.categoryHint}`)
   const addr = str(input.addressText)
   if (addr) lines.push(`Typed address / landmark: """${addr.slice(0, 300)}"""`)
   const transcript = str(input.transcript)
   const text = str(input.text)
+  const photo = str(input.photoNotes)
   if (transcript) lines.push(`Voice note transcript (speech-to-text, may be noisy): """${transcript.slice(0, 4000)}"""`)
   if (text) lines.push(`Typed text: """${text.slice(0, 4000)}"""`)
+  if (photo) lines.push(`AI vision description of the attached photo: """${photo.slice(0, 1200)}"""`)
   if (!transcript && !text) {
-    lines.push('No words were given (photo-only report). Use the category hint if any, otherwise "other"; describe it as a reported issue needing a look. Do NOT mark it as spam only because it is empty.')
+    lines.push('No words were given (photo-only report). Use the photo description and the category hint; describe it as a reported issue needing a look. Do NOT mark it as spam only because it has no words; mark spam only when the photo clearly shows nothing relevant (selfie, meme, screenshot).')
   }
   return lines.join('\n')
 }
 
-function sanitizeExtraction(raw: unknown, categoryHint: string | undefined, strict: boolean): Extraction {
+const FACT_KEY = /^[a-z][a-z0-9_]{0,39}$/
+
+function sanitizeFacts(raw: unknown): ExtractedFact[] {
+  if (!Array.isArray(raw)) return []
+  const out: ExtractedFact[] = []
+  const seen = new Set<string>()
+  for (const item of raw.slice(0, 16)) {
+    if (!item || typeof item !== 'object') continue
+    const f = item as Record<string, unknown>
+    const key = str(f.key).toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 40)
+    const value = stripPhones(str(f.value)).slice(0, 120)
+    if (!FACT_KEY.test(key) || !value || seen.has(key) || value === '[phone]') continue
+    seen.add(key)
+    const unit = str(f.unit).slice(0, 20)
+    out.push({ key, value, unit: unit || null })
+  }
+  return out
+}
+
+function sanitizeExtraction(raw: unknown, categoryHint: string | undefined, strict: boolean): ExtractionPlus {
   if (!raw || typeof raw !== 'object') throw new Error('extraction is not an object')
   const r = raw as Record<string, unknown>
   const is_spam = r.is_spam === true
   const category: Category = isCategory(r.category) ? r.category : isCategory(categoryHint) ? categoryHint : 'other'
   const urgency: Urgency = isUrgency(r.urgency) ? r.urgency : 'medium'
-  let title_en = capWords(str(r.title_en), 8)
-  let title_ur = capWords(str(r.title_ur), 8)
-  const summary_en = str(r.summary_en)
-  const summary_ur = str(r.summary_ur)
+  // titles / summaries reach the public map: phone numbers never survive (contract §10.2)
+  let title_en = capWords(stripPhones(str(r.title_en)), 8)
+  let title_ur = capWords(stripPhones(str(r.title_ur)), 8)
+  const summary_en = stripPhones(str(r.summary_en))
+  const summary_ur = stripPhones(str(r.summary_ur))
   if (!title_en && !summary_en) throw new Error('extraction has no title or summary')
   if (strict && !is_spam && !hasUrdu(title_ur + summary_ur)) throw new Error('extraction Urdu fields are not in Urdu script')
   if (!title_en) title_en = capWords(summary_en, 8)
   if (!title_ur) title_ur = capWords(summary_ur, 8) || title_en
-  const canonical_en = normalizeCanonical(str(r.canonical_en) || title_en)
+  const canonical_en = normalizeCanonical(stripPhones(str(r.canonical_en)) || title_en)
   if (!canonical_en) throw new Error('extraction has no canonical_en')
   const hints = Array.isArray(r.location_hints)
-    ? [...new Set(r.location_hints.map((h) => str(h)).filter(Boolean))].slice(0, 8)
+    ? [...new Set(r.location_hints.map((h) => stripPhones(str(h))).filter((h) => h && h !== '[phone]'))].slice(0, 8)
     : []
   const language = r.language === 'ur' || r.language === 'pa' || r.language === 'en' || r.language === 'mixed' ? r.language : 'ur'
 
@@ -367,22 +379,18 @@ function sanitizeExtraction(raw: unknown, categoryHint: string | undefined, stri
     spam_reason: is_spam ? (str(r.spam_reason) || 'not a local civic issue') : null,
     food,
     confidence_notes: str(r.confidence_notes) || 'clear',
+    facts: is_spam ? [] : sanitizeFacts(r.facts),
   }
 }
 
-export async function extractReport(input: {
-  text?: string
-  transcript?: string
-  uiLanguage: 'ur' | 'en'
-  addressText?: string
-  categoryHint?: string
-}): Promise<{ data: Extraction; meta: AiMeta }> {
+export async function extractReport(input: ExtractInput): Promise<{ data: ExtractionPlus; meta: AiMeta }> {
   const content: InputContent[] = [{ type: 'input_text', text: buildExtractInput(input) }]
   const { value, meta } = await withFallback('extract', MODELS.extract, async (model, isFallback) => {
     const { data } = await responsesJson(model, EXTRACT_INSTRUCTIONS, content, 'report_extraction', EXTRACTION_SCHEMA, {
-      timeoutMs: AI_TIMEOUT_MS.extract,
+      timeoutMs: input.timeoutMs ?? AI_TIMEOUT_MS.extract,
       label: `extract:${model}`,
       maxOutputTokens: 4000,
+      effort: input.effort ?? EFFORT.extract,
     })
     return sanitizeExtraction(data, input.categoryHint, !isFallback)
   })
@@ -404,7 +412,7 @@ const PHOTO_SCHEMA = {
   },
 }
 
-const PHOTO_INSTRUCTIONS = `You check citizen photos for Awaaz, a civic-issue reporting service in Islamabad / Rawalpindi, Pakistan.
+const PHOTO_INSTRUCTIONS = `You check citizen photos for Pukaar, a civic-issue reporting service in Islamabad / Rawalpindi, Pakistan.
 You get the citizen's claim (category, title, summary) and one or more photos. Judge only what is visible.
 - notes: 1-2 short English sentences describing what the photo actually shows that is relevant (e.g. "Uncovered manhole on a street next to a school gate.").
 - matches_claim: true if the photo plausibly shows the claimed problem (same kind of issue; the exact street cannot be checked). false if it shows something unrelated, is a screenshot / meme / stock-looking or clearly AI-generated image, is too dark or blurry to tell, or contradicts the claim (e.g. claim says fire, photo shows a normal street).
@@ -455,6 +463,131 @@ export async function checkPhoto(input: { imageUrls: string[]; claim: Extraction
   return { data: value, meta }
 }
 
+// ======================================================================= classifyPhoto (photo-first reports)
+
+/** A photo for vision: a data: URL (downloaded from Storage) or an https URL. */
+export interface InputImage { url: string }
+
+export interface PhotoClass {
+  category: Category
+  relevant: boolean
+  notes: string
+  severity: Urgency
+  food: { food_type: string; servings_estimate: number | null; cooked: boolean | null; packaging: string | null } | null
+  /** headline + one-line summary for the map pin, so a photo-only report needs no second AI call */
+  title_en?: string
+  title_ur?: string
+  summary_en?: string
+  summary_ur?: string
+}
+
+const PHOTO_CLASS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['category', 'relevant', 'notes', 'severity', 'food', 'title_en', 'title_ur', 'summary_en', 'summary_ur'],
+  properties: {
+    title_en: { type: 'string', description: 'English headline, at most 8 words' },
+    title_ur: { type: 'string', description: 'Urdu-script headline, at most 8 words' },
+    summary_en: { type: 'string', description: 'one short English sentence for the map' },
+    summary_ur: { type: 'string', description: 'one short sentence in simple Urdu script' },
+    category: { type: 'string', enum: CATEGORIES },
+    relevant: { type: 'boolean' },
+    notes: { type: 'string', description: 'one or two short English sentences on what the photo shows' },
+    severity: { type: 'string', enum: URGENCIES },
+    food: {
+      anyOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['food_type', 'servings_estimate', 'cooked', 'packaging'],
+          properties: {
+            food_type: { type: 'string' },
+            servings_estimate: { type: ['integer', 'null'] },
+            cooked: { type: ['boolean', 'null'] },
+            packaging: { type: ['string', 'null'] },
+          },
+        },
+        { type: 'null' },
+      ],
+    },
+  },
+}
+
+const PHOTO_CLASS_INSTRUCTIONS = `You look at a citizen's photo for Pukaar, an emergency and community reporting app in Islamabad / Rawalpindi, Pakistan. The photo may come with no words at all. Decide what the citizen is reporting from what is visible.
+- category (exactly one): food = cooked or packaged food on offer (degs / large cooking pots, trays, plates, boxes, wedding or event leftovers, a buffet); fire = flames or smoke from a fire; accident = crashed / overturned vehicles, people hurt on a road; flood = water-logged street, flooded homes, overflowing nala; water = burst pipe, dirty tap water, empty water tanks; health = injured / sick person, unhygienic medical scene, mosquito breeding; hazard = open manhole, fallen or live wire, broken road, collapsed wall, fallen tree, gas leak sign; safety = crime scene, fight, weapon; other = a genuine civic problem that fits none (garbage heap, broken streetlight).
+- relevant: false only for photos that show no problem or offer at all (selfie, meme, screenshot, blank / dark image, an ordinary room or street). A food photo is ALWAYS relevant (it is food being offered).
+- notes: 1-2 short English sentences of what is visible and relevant, including any sign or landmark that shows the place. Never copy phone numbers or other digits from signs.
+- severity: critical = immediate danger to life (active fire, live wire on the ground, person trapped / unconscious, collapse, serious crash); high = serious hazard likely to injure soon; medium = needs action within a day (food to collect within hours is medium); low = minor or not relevant.
+- food (only when category is food, else null): food_type = short English (e.g. "chicken biryani in 3 large degs"); servings_estimate = integer number of people it can feed from the visible quantity (one large deg / cooking pot about 50, one full serving tray about 10, one plate or box 1; count every container); cooked = true for cooked meals, false for raw / packaged groceries, null if unclear; packaging = "deg", "trays", "boxes", "plates", "packets" or null.
+- title_en / title_ur: a headline of at most 8 words (title_ur in Urdu script), e.g. "Leftover biryani for about 150 people" / "تقریباً 150 لوگوں کی بچی ہوئی بریانی". summary_en / summary_ur: one short plain sentence each (summary_ur in simple Urdu script). Say "estimated" for counts you estimated. Never invent a place name.`
+
+function sanitizePhotoClass(raw: unknown, hint: Category | undefined): PhotoClass {
+  if (!raw || typeof raw !== 'object') throw new Error('photo class is not an object')
+  const r = raw as Record<string, unknown>
+  if (typeof r.relevant !== 'boolean') throw new Error('photo class missing relevant')
+  let category: Category = isCategory(r.category) ? r.category : hint ?? 'other'
+  let food: PhotoClass['food'] = null
+  if (r.food && typeof r.food === 'object') {
+    const f = r.food as Record<string, unknown>
+    const n = f.servings_estimate === null || f.servings_estimate === undefined ? null : Number(f.servings_estimate)
+    food = {
+      food_type: str(f.food_type) || 'cooked food',
+      servings_estimate: n !== null && Number.isFinite(n) && n > 0 ? Math.round(clamp(n, 1, 100000)) : null,
+      cooked: typeof f.cooked === 'boolean' ? f.cooked : null,
+      packaging: str(f.packaging) || null,
+    }
+    // a model that describes food but forgot the category: the food block wins
+    if (category === 'other') category = 'food'
+  }
+  if (category !== 'food') food = null
+  const relevant = category === 'food' ? true : r.relevant
+  const title_en = capWords(stripPhones(str(r.title_en)), 8)
+  const title_ur = capWords(stripPhones(str(r.title_ur)), 8)
+  return {
+    category,
+    relevant,
+    ...(title_en ? { title_en } : {}),
+    ...(title_ur && hasUrdu(title_ur) ? { title_ur } : {}),
+    ...(str(r.summary_en) ? { summary_en: stripPhones(str(r.summary_en)) } : {}),
+    ...(str(r.summary_ur) && hasUrdu(str(r.summary_ur)) ? { summary_ur: stripPhones(str(r.summary_ur)) } : {}),
+    notes: stripPhones(str(r.notes)) || (relevant ? 'The photo shows a reported problem.' : 'The photo does not clearly show a problem.'),
+    severity: isUrgency(r.severity) ? r.severity : category === 'food' ? 'medium' : 'low',
+    food,
+  }
+}
+
+/**
+ * Photo-first classification (one vision call, detail 'auto'): category + relevance + food type / servings.
+ * Used by photo-only and photo + voice reports; a text / category hint only steers ambiguous photos.
+ */
+export async function classifyPhoto(
+  image: InputImage | InputImage[],
+  hints: { text?: string; categoryHint?: Category } = {},
+  o: { timeoutMs?: number } = {},
+): Promise<{ value: PhotoClass; meta: AiMeta }> {
+  const urls = (Array.isArray(image) ? image : [image]).map((i) => i?.url).filter((u): u is string => typeof u === 'string' && /^(https?:|data:image\/)/.test(u)).slice(0, 3)
+  if (!urls.length) throw new AiError('vision', 'no usable image URLs')
+  const lines = [`Current time in Pakistan: ${pkNow().label}`, `Photos attached: ${urls.length}`]
+  if (hints.categoryHint && isCategory(hints.categoryHint)) lines.push(`Category the user tapped: ${hints.categoryHint}`)
+  const words = str(hints.text)
+  if (words) lines.push(`The citizen also said: """${stripPhones(words).slice(0, 800)}"""`)
+  else lines.push('The citizen sent only the photo, no words.')
+  const content: InputContent[] = [
+    { type: 'input_text', text: lines.join('\n') },
+    ...urls.map((u): InputContent => ({ type: 'input_image', image_url: u, detail: 'auto' })),
+  ]
+  const { value, meta } = await withFallback('vision', MODELS.vision, async (model) => {
+    const { data } = await responsesJson(model, PHOTO_CLASS_INSTRUCTIONS, content, 'photo_class', PHOTO_CLASS_SCHEMA, {
+      timeoutMs: o.timeoutMs ?? AI_TIMEOUT_MS.vision,
+      label: `vision_class:${model}`,
+      maxOutputTokens: 2000,
+      effort: EFFORT.vision,
+    })
+    return sanitizePhotoClass(data, hints.categoryHint)
+  })
+  return { value, meta }
+}
+
 // ======================================================================= embed
 
 export async function embed(text: string): Promise<{ vector: number[]; model: string; meta: AiMeta }> {
@@ -481,7 +614,7 @@ const SAME_SCHEMA = {
   },
 }
 
-const SAME_INSTRUCTIONS = `You merge duplicate citizen reports for Awaaz (Islamabad / Rawalpindi civic issues).
+const SAME_INSTRUCTIONS = `You merge duplicate citizen reports for Pukaar (Islamabad / Rawalpindi civic issues).
 Two reports were filed in the SAME category, within 300 m and 6 hours of each other. Decide whether they describe the SAME physical incident (so they become one map pin) or DIFFERENT ones.
 - SAME: the same kind of problem at the same spot or landmark, even if worded differently, in different languages, or with more / less detail. If one report lacks location detail but the problem is the same, lean SAME (they are already close together).
 - DIFFERENT: a different problem type (open manhole vs broken road, water cut vs pipe leak), clearly different landmarks / streets / house numbers, or two separate occurrences (fires in two different buildings).
@@ -489,7 +622,7 @@ reason: one short English sentence.`
 
 export async function sameIncident(a: string, b: string): Promise<{ same: boolean; reason: string; meta: AiMeta }> {
   const content: InputContent[] = [{ type: 'input_text', text: `Report A: """${str(a).slice(0, 1500)}"""\nReport B: """${str(b).slice(0, 1500)}"""` }]
-  const { value, meta } = await withFallback('reason', MODELS.reason, async (model) => {
+  const { value, meta } = await withFallback('reason', MODELS.verify, async (model) => {
     const { data } = await responsesJson<{ same?: unknown; reason?: unknown }>(model, SAME_INSTRUCTIONS, content, 'same_incident', SAME_SCHEMA, {
       timeoutMs: AI_TIMEOUT_MS.verify,
       label: `same:${model}`,
@@ -514,7 +647,7 @@ const VERIFY_SCHEMA = {
   },
 }
 
-const VERIFY_INSTRUCTIONS = `You verify crowd reports for Awaaz (Islamabad / Rawalpindi civic issues). You get one cluster of reports that were merged as the same incident, plus citizen votes and a rule-based heuristic score.
+const VERIFY_INSTRUCTIONS = `You verify crowd reports for Pukaar (Islamabad / Rawalpindi civic issues). You get one cluster of reports that were merged as the same incident, plus citizen votes and a rule-based heuristic score.
 Estimate "confidence": the probability (0 to 1) that this is a REAL, CURRENT issue at roughly the reported place.
 
 Evidence, strongest first:
@@ -557,7 +690,7 @@ export async function scoreVerification(
     })),
   }
   const content: InputContent[] = [{ type: 'input_text', text: `Cluster evidence (JSON):\n${JSON.stringify(payload)}` }]
-  const { value, meta } = await withFallback('reason', MODELS.reason, async (model) => {
+  const { value, meta } = await withFallback('reason', MODELS.verify, async (model) => {
     const { data } = await responsesJson<{ confidence?: unknown; reason_en?: unknown; reason_ur?: unknown }>(
       model, VERIFY_INSTRUCTIONS, content, 'verification_score', VERIFY_SCHEMA,
       { timeoutMs: AI_TIMEOUT_MS.verify, label: `verify:${model}`, maxOutputTokens: 2000 },
@@ -584,7 +717,7 @@ export async function speak(text: string, lang: 'ur' | 'en'): Promise<{ audio: U
   const input = str(text).slice(0, 4096)
   if (!input) throw new AiError('tts', 'empty text')
   const { value, meta } = await withFallback('tts', MODELS.tts, async (model, isFallback) => {
-    const voice = isFallback ? 'alloy' : MODELS.tts.voice
+    const voice = isFallback ? MODELS.tts.fallbackVoice : MODELS.tts.voice
     const audio = await speech(
       model,
       input,
@@ -598,7 +731,7 @@ export async function speak(text: string, lang: 'ur' | 'en'): Promise<{ audio: U
 
 /** Voice used by a given TTS model (keeps the tts cache key in sync with speak()). */
 export function ttsVoiceFor(model: string): string {
-  return model === MODELS.tts.primary ? MODELS.tts.voice : 'alloy'
+  return model === MODELS.tts.primary ? MODELS.tts.voice : MODELS.tts.fallbackVoice
 }
 
 // ======================================================================= digest
@@ -613,7 +746,7 @@ const DIGEST_SCHEMA = {
   },
 }
 
-const DIGEST_INSTRUCTIONS = `You write very short briefings for Awaaz, a civic-issue map of Islamabad / Rawalpindi. They are shown on a phone AND read aloud to people who may not read, so use plain, spoken, simple words.
+const DIGEST_INSTRUCTIONS = `You write very short briefings for Pukaar, a civic-issue map of Islamabad / Rawalpindi. They are shown on a phone AND read aloud to people who may not read, so use plain, spoken, simple words.
 Return JSON {en, ur}: the same briefing in English and in natural Pakistani Urdu (Urdu script; not a word-by-word translation). Each at most 70 words. Use digits for numbers. No markdown, no bullets, no emojis, no lists of IDs.
 Content, in this order:
 1. One line with the total and the counts by category (only categories that appear).
@@ -1015,7 +1148,7 @@ const INTAKE_SCHEMA = {
   },
 }
 
-const INTAKE_INSTRUCTIONS = `You run the intake conversation for Awaaz, a voice-first app where citizens of Islamabad / Rawalpindi, Pakistan report local problems to responders (Rescue 1122, fire brigade, police, WASA / CDA / IESCO, NGOs, food banks). Many users cannot read: your reply is spoken aloud, and they answer by speaking or by tapping big icon buttons (quick replies).
+const INTAKE_INSTRUCTIONS = `You run the intake conversation for Pukaar, a voice-first app where citizens of Islamabad / Rawalpindi, Pakistan report local problems to responders (Rescue 1122, fire brigade, police, WASA / CDA / IESCO, NGOs, food banks). Many users cannot read: your reply is spoken aloud, and they answer by speaking or by tapping big icon buttons (quick replies).
 Each call is ONE turn. You get the context, the facts (attributes) known so far, the conversation so far and this turn's input (a voice transcript that may be noisy, typed text, a tapped button, or a new photo). Return ONE JSON object matching the schema.
 Goal: the most useful facts for responders in the fewest questions — at most ${MAX_INTAKE_QUESTIONS} questions in the whole conversation.
 Users speak Urdu script, Roman Urdu, Punjabi / Pothwari, English or a mix (gutter khula = open manhole, bijli ki taar = electric wire, aag = fire, dhuan = smoke, pani = water, nala = storm drain, zakhmi = injured, behosh = unconscious, bachay = children, sarak = road, gali = street, jaldi = quickly).
@@ -1052,9 +1185,9 @@ QUICK_REPLIES — tap-able answers to your question (0-4; [] when ready or off_t
 
 EXAMPLE
 Context: Ask urgency now; GPS point: yes; photo attached: no. This turn (voice): """gali number 5 mein school ke bahar gutter khula hai"""
-Output: {"emergency":false,"ready":false,"off_topic":false,"reply_en":"OK. How urgent is it?","reply_ur":"جی۔ یہ کتنا ضروری ہے؟","quick_replies":[{"key":"user_urgency","value":"emergency","label_en":"Emergency","label_ur":"ایمرجنسی","icon":"siren"},{"key":"user_urgency","value":"urgent","label_en":"Urgent","label_ur":"فوری","icon":"alert-triangle"},{"key":"user_urgency","value":"can_wait","label_en":"Can wait","label_ur":"انتظار ہو سکتا ہے","icon":"clock"}],"ask_photo":true,"draft":{"category":"hazard","urgency":"high","title_en":"Open manhole outside Street 5 school","title_ur":"گلی 5 کے اسکول کے باہر کھلا گٹر","summary_en":"An open manhole outside the school on Street 5. Children could fall in.","summary_ur":"گلی نمبر 5 میں اسکول کے باہر گٹر کھلا ہے۔ بچے گر سکتے ہیں۔"},"attributes":[{"key":"landmark","value_en":"School, Street 5","value_ur":"اسکول، گلی 5","label_en":"","label_ur":"","icon":"","severity":"info","source":"user"},{"key":"hazard_type","value_en":"Open manhole","value_ur":"کھلا گٹر","label_en":"Hazard","label_ur":"خطرہ","icon":"alert-triangle","severity":"danger","source":"user"},{"key":"children_at_risk","value_en":"Yes","value_ur":"ہاں","label_en":"","label_ur":"","icon":"","severity":"danger","source":"ai"}]}
+Output: {"emergency":false,"ready":false,"off_topic":false,"reply_en":"OK. How urgent is it?","reply_ur":"جی۔ یہ کتنا ضروری ہے؟","quick_replies":[{"key":"user_urgency","value":"emergency","label_en":"Emergency","label_ur":"ایمرجنسی","icon":"siren"},{"key":"user_urgency","value":"urgent","label_en":"Urgent","label_ur":"فوری","icon":"alert-triangle"},{"key":"user_urgency","value":"can_wait","label_en":"Can wait","label_ur":"انتظار ہو سکتا ہے","icon":"clock"}],"ask_photo":true,"draft":{"category":"hazard","urgency":"high","title_en":"Open manhole outside Street 5 school","title_ur":"گلی 5 کے اسکول کے باہر کھلا گٹر","summary_en":"An open manhole outside the school on Street 5. Children could fall in.","summary_ur":"گلی نمبر 5 میں اسکول کے باہر گٹر کھلا ہے۔ بچے گر سکتے ہیں۔"},"attributes":[{"key":"landmark","value_en":"School, Street 5","value_ur":"اسکول، گلی 5","label_en":"","label_ur":"","icon":"","severity":"info","source":"user"},{"key":"hazard_type","value_en":"Open manhole","value_ur":"کھلا گٹر","label_en":"Hazard","label_ur":"خطرہ","icon":"alert-triangle","severity":"danger","source":"user"},{"key":"children_at_risk","value_en":"Yes","value_ur":"ہاں","label_en":"","label_ur":"","icon":"","severity":"danger","source":"ai"}],"facts":[]}
 Next turn — Context: 1 question asked (2 left). This turn — the user tapped: user_urgency = urgent
-Output: {"emergency":false,"ready":false,"off_topic":false,"reply_en":"Has anyone fallen in or been hurt?","reply_ur":"کیا کوئی اس میں گرا ہے یا زخمی ہوا ہے؟","quick_replies":[{"key":"injuries","value":"yes","label_en":"Yes","label_ur":"ہاں","icon":"bandage"},{"key":"injuries","value":"no","label_en":"No","label_ur":"نہیں","icon":"bandage"}],"ask_photo":true,"draft":{ ...the same draft... },"attributes":[]}`
+Output: {"emergency":false,"ready":false,"off_topic":false,"reply_en":"Has anyone fallen in or been hurt?","reply_ur":"کیا کوئی اس میں گرا ہے یا زخمی ہوا ہے؟","quick_replies":[{"key":"injuries","value":"yes","label_en":"Yes","label_ur":"ہاں","icon":"bandage"},{"key":"injuries","value":"no","label_en":"No","label_ur":"نہیں","icon":"bandage"}],"ask_photo":true,"draft":{ ...the same draft... },"attributes":[],"facts":[]}`
 
 function buildIntakeInput(input: IntakeTurnInput): string {
   const left = Math.max(0, MAX_INTAKE_QUESTIONS - input.questionsAsked)
@@ -1310,17 +1443,19 @@ async function responsesJsonStream<T>(
     if (!res.ok) {
       let message = res.statusText || 'request failed'
       let code: string | undefined
+      let type: string | undefined
       try {
         const body = await res.text()
         try {
-          const j = JSON.parse(body) as { error?: { message?: string; code?: string; type?: string } }
+          const j = JSON.parse(body) as { error?: { message?: string; code?: string | null; type?: string | null } }
           if (j.error?.message) message = j.error.message
-          code = j.error?.code ?? j.error?.type ?? undefined
+          type = j.error?.type ?? undefined
+          code = j.error?.code ?? type
         } catch {
           if (body) message = body.slice(0, 300)
         }
       } catch { /* unreadable body */ }
-      throw new OpenAIError(`openai ${label} ${res.status}: ${scrubSecrets(message)}`, res.status, code)
+      throw new OpenAIError(`openai ${label} ${res.status}: ${scrubSecrets(message)}`, res.status, code, type)
     }
     if (!res.body) throw new OpenAIError(`openai ${label}: empty stream`, 0, 'empty')
 
@@ -1410,7 +1545,7 @@ const RE_OFF_TOPIC = RE_FLAG('off_topic')
 export interface IntakeEarlyReply { en: string; ur: string; emergency: boolean; ready: boolean; off_topic: boolean; model: string }
 
 /**
- * One intake turn: ONE strict-JSON Responses call (MODELS.reason primary -> fallback), streamed.
+ * One intake turn: ONE strict-JSON Responses call (MODELS.verify primary -> fallback), streamed.
  * `onReply` fires once per model attempt as soon as reply_en + reply_ur are complete (the schema puts them first),
  * so the caller can run TTS while the draft + attributes are still being written. Turn / ready rules are enforced
  * by the caller (report-chat), which must compare the final reply with what it already sent to TTS.
@@ -1420,7 +1555,7 @@ export async function intakeTurn(
   opts: { onReply?: (early: IntakeEarlyReply) => void } = {},
 ): Promise<{ data: IntakeTurnResult; meta: AiMeta }> {
   const content: InputContent[] = [{ type: 'input_text', text: buildIntakeInput(input) }]
-  const { value, meta } = await withFallback('intake', MODELS.reason, async (model, isFallback) => {
+  const { value, meta } = await withFallback('intake', MODELS.verify, async (model, isFallback) => {
     const t0 = Date.now()
     let fired = false
     let replyMs = 0
@@ -1505,7 +1640,7 @@ export async function extractProfile(text: string, opts: { uiLanguage?: 'ur' | '
     type: 'input_text',
     text: `App language: ${opts.uiLanguage === 'en' ? 'English' : 'Urdu'}\nAnswer: """${said}"""`,
   }]
-  const { value, meta } = await withFallback('profile', MODELS.reason, async (model) => {
+  const { value, meta } = await withFallback('profile', MODELS.verify, async (model) => {
     const { data } = await responsesJson<Record<string, unknown>>(model, PROFILE_INSTRUCTIONS, content, 'profile', PROFILE_SCHEMA, {
       timeoutMs: PROFILE_TIMEOUT_MS,
       label: `profile:${model}`,

@@ -6,6 +6,9 @@ import report from './report'
 import pwa from './pwa'
 import sos from './sos'
 import alerts from './alerts'
+import cat from './cat'
+import location from './location'
+import hamdard from './hamdard'
 
 /**
  * i18n: one namespace file per area, each `export default { en: {...}, ur: {...} } satisfies Namespace`.
@@ -13,7 +16,7 @@ import alerts from './alerts'
  * Builders add keys ONLY to their own namespace file.
  */
 export type Namespace = { en: Record<string, string>; ur: Record<string, string> }
-const NAMESPACES: Record<string, Namespace> = { common, map, report, pwa, sos, alerts }
+const NAMESPACES: Record<string, Namespace> = { common, cat, pwa, map, location, report, sos, alerts, hamdard }
 
 /**
  * Area namespaces used only by their own lazy page: kept out of the startup bundle (cheap phones on /map).
@@ -22,9 +25,15 @@ const NAMESPACES: Record<string, Namespace> = { common, map, report, pwa, sos, a
  */
 const LAZY_NAMESPACES = {
   auth: () => import('./auth'),
-  dashboard: () => import('./dashboard'),
   onboarding: () => import('./onboarding'),
+  quick: () => import('./quick'),
+  dashboard: () => import('./dashboard'),
+  trace: () => import('./trace'),
+  command: () => import('./command'),
   landing: () => import('./landing'),
+  website: () => import('./website'),
+  qatra: () => import('./qatra'),
+  milgayi: () => import('./milgayi'),
   admin: () => import('./admin'),
 } satisfies Record<string, () => Promise<{ default: Namespace }>>
 export type LazyNamespace = keyof typeof LAZY_NAMESPACES

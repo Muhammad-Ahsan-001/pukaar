@@ -1,16 +1,20 @@
-// Offline report capture (Phase 2): no AI conversation — mic (with the same silence checks), photo, urgency chips,
-// location (GPS / chosen spot / map centre) and "Save — send when online" into the IndexedDB queue (src/lib/offlineQueue.ts).
-// QueuedCard is the calm confirmation that follows; it watches the queue and turns into "sending…" live.
+// Report capture (Pukaar §3 / contract §10.2): ONE screen for every direct path — voice note, photo, photo + voice,
+// text — with urgency chips and the report point (demo pin / GPS / chosen spot). variant 'direct' sends now
+// (process-report, pin < 5 s); variant 'offline' saves to the IndexedDB queue (src/lib/offlineQueue.ts), sent on
+// reconnect. QueuedCard is the calm confirmation that follows; it watches the queue and turns into "sending…" live.
 import clsx from 'clsx'
 import {
   Camera, Check, CircleAlert, CircleCheck, CloudAlert, CloudOff, CloudUpload, Images, Inbox, Keyboard, Loader2, LocateFixed,
-  MapPin, MapPinCheck, MapPinned, Mic, MicOff, Pause, PhoneCall, Play, RefreshCw, Save, ShieldAlert, Smartphone, Square,
+  MapPin, MapPinCheck, MapPinned, Mic, MicOff, Pause, PhoneCall, Play, RefreshCw, Save, Send, ShieldAlert, Siren, Smartphone, Square,
   Trash2, Volume2, Wifi, WifiOff, X, type LucideIcon,
 } from 'lucide-react'
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Recorder } from '../../hooks/useRecorder'
 import { USER_URGENCY_META, type UserUrgency } from '../../lib/attributes'
+import { CATEGORY_META } from '../../lib/categories'
 import { useI18n } from '../../lib/i18n'
+import type { Category } from '../../lib/types'
+import { CategoryIcon } from '../ui'
 import { flushQueue, useOfflineQueue, type ItemOutcome } from '../../lib/offlineQueue'
 import { STATUS_META } from '../../lib/status'
 import { VOICE_PROMPTS, playPrompt, playUrl, stopVoice, useVoicePlaying } from '../../lib/voice/player'
@@ -26,12 +30,22 @@ export type OfflineLoc =
   | { kind: 'gps'; accuracy: number }
   | { kind: 'picked'; label?: string }
   | { kind: 'map' }
+  /** Islamabad mode: the draggable "Demo location" pin (contract §6.3) */
+  | { kind: 'demo'; label?: string | null }
 
 const CLIP_KEY = 'offline-clip'
 const URGENCY_ORDER: UserUrgency[] = ['emergency', 'urgent', 'can_wait']
 const BARS = [0.45, 0.7, 1, 0.7, 0.45]
 
 export function OfflineCapture(p: {
+  /** 'direct' = send now (online report form); 'offline' = save for later (default) */
+  variant?: 'direct' | 'offline'
+  /** category tile the user came from (e.g. Accident) */
+  category?: Category | null
+  /** critical tile: send right away with what we have (dispatch-first on the server) */
+  onSendNow?: () => void
+  /** open the Hamdard conversation instead */
+  onHamdard?: () => void
   reason: OfflineReason
   online: boolean
   /** an AI conversation was already under way (its turns are saved with the report) */
@@ -74,12 +88,14 @@ export function OfflineCapture(p: {
 
   const server = p.reason === 'server'
   const StatusIcon = server ? CloudAlert : WifiOff
+  const direct = p.variant === 'direct'
 
   return (
     <>
       <div className="awaaz-chat-scroll -mx-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-3">
+        {direct && <DirectIntro category={p.category ?? null} onSendNow={p.onSendNow} sending={p.saving} onHamdard={p.onHamdard} />}
         {/* why we are in this mode */}
-        <section className={clsx('awaaz-bubble-in flex items-start gap-3 rounded-3xl p-3 ring-1',
+        {!direct && <section className={clsx('awaaz-bubble-in flex items-start gap-3 rounded-3xl p-3 ring-1',
           server ? 'bg-amber-50 text-amber-950 ring-amber-200' : 'bg-slate-100 text-slate-800 ring-slate-200')}>
           <span className={clsx('inline-flex size-11 shrink-0 items-center justify-center rounded-full text-white',
             server ? 'bg-amber-600' : 'bg-slate-500')}>
@@ -94,9 +110,9 @@ export function OfflineCapture(p: {
               </p>
             )}
           </div>
-        </section>
+        </section>}
 
-        {p.online && p.reason !== 'server' && (
+        {!direct && p.online && p.reason !== 'server' && (
           <div className="awaaz-bubble-in flex items-center gap-2 rounded-2xl bg-green-50 p-2 ps-3 text-green-900 ring-1 ring-green-200">
             <Wifi className="size-5 shrink-0" />
             <span className="min-w-0 flex-1 text-sm font-bold">{t('alerts.offline_backOnline')}</span>
@@ -207,13 +223,52 @@ export function OfflineCapture(p: {
           )}
         >
           {p.canSave && !p.saving && <span aria-hidden className="awaaz-attn absolute inset-0 rounded-2xl ring-4 ring-brand-500/40" />}
-          {p.saving ? <Loader2 className="relative size-6 animate-spin" /> : <Save className="relative size-6" />}
+          {p.saving ? <Loader2 className="relative size-6 animate-spin" /> : direct ? <Send className="relative size-6 rtl:-scale-x-100" /> : <Save className="relative size-6" />}
           <span className="relative">
-            {p.saving ? t('alerts.offline_saving') : p.online ? t('alerts.offline_saveOnline') : t('alerts.offline_save')}
+            {direct
+              ? (p.saving ? t('report.sending') : t('report.sendReport'))
+              : p.saving ? t('alerts.offline_saving') : p.online ? t('alerts.offline_saveOnline') : t('alerts.offline_save')}
           </span>
         </button>
       </div>
     </>
+  )
+}
+
+const CRITICAL_TILES: ReadonlySet<Category> = new Set<Category>(['fire', 'accident', 'safety'])
+
+/** Top of the direct form: what to do (spoken), the tile's category, and "Send help now" for critical tiles. */
+function DirectIntro({ category, onSendNow, sending, onHamdard }: {
+  category: Category | null; onSendNow?: () => void; sending: boolean; onHamdard?: () => void
+}) {
+  const { t, lang } = useI18n()
+  const meta = category ? CATEGORY_META[category] : null
+  const critical = category ? CRITICAL_TILES.has(category) : false
+  return (
+    <section className="awaaz-bubble-in flex flex-col gap-2.5 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+      <div className="flex items-center gap-3">
+        {category ? <CategoryIcon category={category} size={48} /> : (
+          <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"><Mic className="size-6" /></span>
+        )}
+        <div className="min-w-0 flex-1">
+          {meta && <div className="text-lg font-bold leading-tight" style={{ color: meta.color }}>{lang === 'ur' ? meta.ur : meta.en}</div>}
+          <p className="text-sm font-medium leading-relaxed text-slate-700">{t('report.directIntro')}</p>
+        </div>
+      </div>
+      {critical && onSendNow && (
+        <button type="button" onClick={onSendNow} disabled={sending}
+          className="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-red-600 px-4 text-lg font-bold text-white shadow-md active:scale-[0.98] disabled:opacity-60">
+          {sending ? <Loader2 className="size-6 animate-spin" /> : <Siren className="size-7" />} {t('report.sendHelpNow')}
+        </button>
+      )}
+      {critical && <p className="text-xs font-medium text-slate-500">{t('report.sendHelpNowHint')}</p>}
+      {onHamdard && !critical && (
+        <button type="button" onClick={onHamdard}
+          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-brand-50 px-3 text-sm font-bold text-brand-800 active:scale-[0.98]">
+          <Mic className="size-4" /> {t('report.talkToHamdard')}
+        </button>
+      )}
+    </section>
   )
 }
 
@@ -363,6 +418,7 @@ function LocationCard({ loc, onLocate, onChooseMap }: { loc: OfflineLoc; onLocat
     gps: { icon: LocateFixed, tone: 'bg-green-50 text-green-800 ring-1 ring-green-200', text: t('alerts.offline_locGps', { n: loc.kind === 'gps' ? Math.max(1, Math.round(loc.accuracy)) : 0 }) },
     picked: { icon: MapPinCheck, tone: 'bg-blue-50 text-blue-800 ring-1 ring-blue-200', text: (loc.kind === 'picked' && loc.label) || t('alerts.offline_locPicked') },
     map: { icon: MapPinned, tone: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200', text: t('alerts.offline_locMap') },
+    demo: { icon: MapPinned, tone: 'bg-brand-50 text-brand-900 ring-1 ring-brand-200', text: t('report.locDemo') },
   }
   const v = view[loc.kind]
   const Icon = v.icon

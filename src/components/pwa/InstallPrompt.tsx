@@ -11,7 +11,7 @@ const DISMISS_FOR_MS = 3 * 24 * 3600 * 1000
 const SHOW_DELAY_MS = 2500
 const AUTO_HIDE_MS = 25_000
 /** Only where the user is browsing — never over the report flow, a pin sheet or login. */
-const ROUTES = new Set(['/', '/map', '/me', '/dashboard'])
+const ROUTES = new Set(['/', '/home', '/map', '/me', '/dashboard', '/qatra', '/milgayi'])
 
 function dismissedRecently(): boolean {
   try {

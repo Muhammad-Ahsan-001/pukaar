@@ -10,6 +10,7 @@ import { api } from '../../lib/api'
 import { CATEGORY_META } from '../../lib/categories'
 import { useI18n } from '../../lib/i18n'
 import { supabase } from '../../lib/supabase'
+import { pkDateKey } from '../../lib/time'
 import type { AppNotification, Category, Lang, MapPin, Profile, Role } from '../../lib/types'
 import { buzz, canAutoplay, playUrl, stopVoice, useVoicePlaying } from '../../lib/voice/player'
 import { FoodLine } from '../food/FoodPanel'
@@ -50,7 +51,11 @@ const LS_CHIP_DAY = 'awaaz.nearby.chipDay'
 const LS_LOC_AT = 'awaaz.nearby.locAt'
 
 /** Screens where no alert UI may appear: SOS must stay silent and private; onboarding is a focused flow. */
-const isQuietRoute = (path: string) => path.startsWith('/sos') || path.startsWith('/onboarding')
+/** Router paths ('/sos') and full paths ('/app/sos') both work. */
+const isQuietRoute = (path: string) => {
+  const p = path.replace(/^\/app(?=\/|$)/, '')
+  return p.startsWith('/sos') || p.startsWith('/onboarding')
+}
 
 function readLs(key: string): string | null {
   try { return localStorage.getItem(key) } catch { return null }
@@ -58,7 +63,8 @@ function readLs(key: string): string | null {
 function writeLs(key: string, value: string): void {
   try { localStorage.setItem(key, value) } catch { /* storage unavailable */ }
 }
-const today = () => new Date().toISOString().slice(0, 10)
+/** Pakistan calendar day (AUDIT T6: the UTC date flipped at 05:00 PKT) */
+const today = () => pkDateKey()
 
 // ---- location helpers (never trigger a permission prompt except from the chip's button) ----
 let lastFix: (Fix & { at: number }) | null = null

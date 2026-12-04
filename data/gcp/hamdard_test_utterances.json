@@ -1,0 +1,867 @@
+[
+  {
+    "text": "Shaadi hall mein khana bach gaya hai, taqreeban 150 logon ka biryani aur qorma hai, 6 ghante tak theek rahega. Qasr-e-Noor Hall Gulberg Lahore.",
+    "language": "roman_ur",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "Qasr-e-Noor Hall Gulberg Lahore",
+      "food_type": "biryani aur qorma",
+      "servings": 150,
+      "safe_for_hours": 6
+    },
+    "notes": "Wedding leftover donation with relative shelf-life."
+  },
+  {
+    "text": "ہمارے گھر میں ایک تقریب کے بعد کھانا بچ گیا ہے، لگ بھگ 30 افراد کا کھانا ہے جو اگلے 4 گھنٹے تک خراب نہیں ہوگا۔ ماڈل ٹاؤن سی بلاک۔",
+    "language": "ur",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "ماڈل ٹاؤن سی بلاک",
+      "food_type": "کھانا",
+      "servings": 30,
+      "safe_for_hours": 4
+    },
+    "notes": "Home event food surplus in Urdu script."
+  },
+  {
+    "text": "We have around 80 lunch boxes leftover from a corporate seminar at Serena Hotel Islamabad. Good condition for another 5 hours.",
+    "language": "en",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "Serena Hotel Islamabad",
+      "food_type": "lunch boxes",
+      "servings": 80,
+      "safe_for_hours": 5
+    },
+    "notes": "Corporate event leftover donation in English."
+  },
+  {
+    "text": "Bhai khana donate karna hai taqreeban 50 afraad ka salan aur roti hai, Al-Rehman Garden Phase 2, kitni der chalega yeh pata nahi bas taaza bana tha dopahar ko.",
+    "language": "roman_ur",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "Al-Rehman Garden Phase 2",
+      "food_type": "salan aur roti",
+      "servings": 50,
+      "safe_for_hours": "unknown"
+    },
+    "notes": "Pata nahi shelf life value."
+  },
+  {
+    "text": "بریانی کی 4 دیگیں بچ گئی ہیں فلیٹ نمبر 12 گلشن اقبال بلاک 13D کراچی، رات 12 بجے تک استعمال کی جا سکتی ہیں۔",
+    "language": "ur",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "فلیٹ نمبر 12 گلشن اقبال بلاک 13D کراچی",
+      "food_type": "بریانی کی 4 دیگیں",
+      "servings": "approx 200",
+      "safe_for_hours": "until 12 AM"
+    },
+    "notes": "Large quantity deg donation."
+  },
+  {
+    "text": "Surplus bakery items and sandwiches, roughly 40 packs, available at Cafe Mocca Kohsar Market Islamabad. Shelf life around 8 hours.",
+    "language": "en",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "Cafe Mocca Kohsar Market Islamabad",
+      "food_type": "bakery items and sandwiches",
+      "servings": 40,
+      "safe_for_hours": 8
+    },
+    "notes": "Bakery food surplus."
+  },
+  {
+    "text": "Daawat ka khana bacha hua hai, chicken pulao hai koi 25 servings, Johar Town near Shaukat Khanum, please collect kar lein 3 ghantay mein.",
+    "language": "roman_ur",
+    "expected_category": "food",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "Johar Town near Shaukat Khanum",
+      "food_type": "chicken pulao",
+      "servings": 25,
+      "safe_for_hours": 3
+    },
+    "notes": "Time-sensitive surplus food pick-up."
+  },
+  {
+    "text": "شاپنگ پلازہ کی تیسری منزل پر آگ لگ گئی ہے، اندر لوگ پھنسے ہوئے ہیں اور دھواں بہت تیزی سے پھیل رہا ہے! انارکلی بازار لاہور۔",
+    "language": "ur",
+    "expected_category": "fire",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "شاپنگ پلازہ کی تیسری منزل، انارکلی بازار لاہور",
+      "people_trapped": true,
+      "spreading": true,
+      "happening_now": true
+    },
+    "notes": "Commercial building fire with people trapped."
+  },
+  {
+    "text": "Huge fire in a chemical warehouse on Korangi Industrial Road Karachi, flames spreading towards adjacent garments factory, workers are trapped inside!",
+    "language": "en",
+    "expected_category": "fire",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Korangi Industrial Road Karachi",
+      "people_trapped": true,
+      "spreading": true,
+      "happening_now": true
+    },
+    "notes": "Industrial hazard fire critical response."
+  },
+  {
+    "text": "Ghar ki kitchen mein gas cylinder leak ho ke aag lag gayi hai! G-9/2 Islamabad street 14. Aag oper kamray tak pohnch rahi hai jaldi fire brigade bhejo!",
+    "language": "roman_ur",
+    "expected_category": "fire",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "G-9/2 Islamabad street 14",
+      "people_trapped": "unknown",
+      "spreading": true,
+      "happening_now": true
+    },
+    "notes": "Residential gas cylinder fire."
+  },
+  {
+    "text": "سڑک کے کنارے کوڑے کے ڈھیر میں آگ لگی ہے، فی الحال کوئی پھنسا ہوا نہیں لیکن پاس کھڑی گاڑیوں کو خطرہ ہے۔ جی ٹی روڈ گوجرانوالہ۔",
+    "language": "ur",
+    "expected_category": "fire",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "location_text": "جی ٹی روڈ گوجرانوالہ",
+      "people_trapped": false,
+      "spreading": false,
+      "happening_now": true
+    },
+    "notes": "Trash fire threatening nearby vehicles."
+  },
+  {
+    "text": "Short circuit fire in transformer outside Meezan Bank F-10 Markaz Islamabad, sparks flying onto trees, not inside any house yet.",
+    "language": "en",
+    "expected_category": "fire",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "outside Meezan Bank F-10 Markaz Islamabad",
+      "people_trapped": false,
+      "spreading": true,
+      "happening_now": true
+    },
+    "notes": "Electrical transformer fire."
+  },
+  {
+    "text": "Aag lag gayi hai timber market mein Old City Peshawar! bohot taizi se phail rahi hai, log bhaag rahe hain, kitnay log andar hain pata nahi!",
+    "language": "roman_ur",
+    "expected_category": "fire",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Timber Market Old City Peshawar",
+      "people_trapped": "unknown",
+      "spreading": true,
+      "happening_now": true
+    },
+    "notes": "Timber market fire, spreading rapidly, trapped count unknown."
+  },
+  {
+    "text": "جھگیوں میں آگ لگی ہے راولپنڈی نالہ لئی کے قریب، کچے مکانات ہیں اور آگ پھیل رہی ہے فوراً ریسکیو 1122 بھیجیں۔",
+    "language": "ur",
+    "expected_category": "fire",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "راولپنڈی نالہ لئی کے قریب",
+      "people_trapped": "unknown",
+      "spreading": true,
+      "happening_now": true
+    },
+    "notes": "Slum settlement fire."
+  },
+  {
+    "text": "Expressway pe accident, 2 log behosh, khoon beh raha hai! Rawal Dam chowk flyover Islamabad.",
+    "language": "roman_ur",
+    "expected_category": "accident",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Expressway, Rawal Dam chowk flyover Islamabad",
+      "people_injured": 2,
+      "conscious": false,
+      "heavy_bleeding": true,
+      "happening_now": true
+    },
+    "notes": "Severe road traffic accident on Expressway."
+  },
+  {
+    "text": "موٹروے M2 پر چکلالہ کے قریب کار الٹ گئی ہے، 3 افراد شدید زخمی ہیں اور ایک شخص اندر پھنسا ہوا ہے، بے ہوش ہیں۔",
+    "language": "ur",
+    "expected_category": "accident",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "موٹروے M2 پر چکلالہ کے قریب",
+      "people_injured": 3,
+      "conscious": false,
+      "people_trapped": true,
+      "happening_now": true
+    },
+    "notes": "Highway rollover accident with trapped passengers."
+  },
+  {
+    "text": "Major collision between a dumper and passenger coaster on Super Highway near Toll Plaza Karachi. Multiple casualties, at least 5 people trapped and unconscious.",
+    "language": "en",
+    "expected_category": "accident",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Super Highway near Toll Plaza Karachi",
+      "people_injured": "multiple",
+      "conscious": false,
+      "people_trapped": true,
+      "heavy_bleeding": true,
+      "happening_now": true
+    },
+    "notes": "Mass casualty highway collision."
+  },
+  {
+    "text": "Bike slip hui hai Faisal Masjid gate 2 ke paas, aik larka road pe gira hai, hosh mein hai magar taang tut gayi hai khoon beh raha hai.",
+    "language": "roman_ur",
+    "expected_category": "accident",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Faisal Masjid gate 2 ke paas Islamabad",
+      "people_injured": 1,
+      "conscious": true,
+      "heavy_bleeding": true,
+      "happening_now": true
+    },
+    "notes": "Motorbike skid accident near Faisal Masjid landmark."
+  },
+  {
+    "text": "کینال روڈ لاہور پر گاڑی کھمبے سے ٹکرا گئی ہے، ڈرائیور ہوش میں نہیں ہے، سر سے بہت خون نکل رہا ہے جلدی ایمبولینس بھیجیں۔",
+    "language": "ur",
+    "expected_category": "accident",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "کینال روڈ لاہور",
+      "people_injured": 1,
+      "conscious": false,
+      "heavy_bleeding": true,
+      "happening_now": true
+    },
+    "notes": "Car crash into pole, unconscious driver."
+  },
+  {
+    "text": "Minor collision between two cars on Shahr-e-Faisal near Nursery Karachi. No injuries, both drivers conscious, just car damage and traffic jam.",
+    "language": "en",
+    "expected_category": "accident",
+    "expected_urgency": "low",
+    "expected_slots": {
+      "location_text": "Shahr-e-Faisal near Nursery Karachi",
+      "people_injured": 0,
+      "conscious": true,
+      "heavy_bleeding": false,
+      "happening_now": true
+    },
+    "notes": "Fender bender with property damage only."
+  },
+  {
+    "text": "Rickshaw ulti hai Ring Road Peshawar interchange pe, 2 bachay aur aurat injured hain, hosh mein hain lekin chotain aayi hain pata nahi fracture hai ke nahi.",
+    "language": "roman_ur",
+    "expected_category": "accident",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Ring Road Peshawar interchange",
+      "people_injured": 3,
+      "conscious": true,
+      "heavy_bleeding": "unknown",
+      "happening_now": true
+    },
+    "notes": "Overturned rickshaw with children injured."
+  },
+  {
+    "text": "Main road pe high tension 11KV bijli ka taar toot kar gira hai pani ke johad mein! Main Market Gulberg, log kareeb se guzar rahe hain shadeed khatra hai.",
+    "language": "roman_ur",
+    "expected_category": "hazard",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Main Market Gulberg Lahore",
+      "happening_now": true
+    },
+    "notes": "Fallen live high voltage cable in water."
+  },
+  {
+    "text": "گٹر کا ڈھکن کھلا ہوا ہے اندھیری گلی میں، بچے گر سکتے ہیں، خیابان سحر فیز 6 ڈی ایچ اے کراچی۔",
+    "language": "ur",
+    "expected_category": "hazard",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "location_text": "خیابان سحر فیز 6 ڈی ایچ اے کراچی",
+      "happening_now": true
+    },
+    "notes": "Open manhole hazard."
+  },
+  {
+    "text": "Heavy landsliding on Murree Expressway near Jhika Gali, big boulders falling on the road, blocking traffic, ongoing rockfall.",
+    "language": "en",
+    "expected_category": "hazard",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Murree Expressway near Jhika Gali",
+      "happening_now": true
+    },
+    "notes": "Active landslide hazard on highway."
+  },
+  {
+    "text": "گیس کی پائپ لائن سے شدید بدبو آ رہی ہے اور سیٹی کی آواز ہے، چوک دالگراں برانڈرتھ روڈ لاہور، آگ لگنے کا شدید خطرہ ہے۔",
+    "language": "ur",
+    "expected_category": "hazard",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "چوک دالگراں برانڈرتھ روڈ لاہور",
+      "happening_now": true
+    },
+    "notes": "Natural gas pipeline leak hazard."
+  },
+  {
+    "text": "Construction building ka chhajja kamzor ho ke jhool raha hai, kabhi bhi neechay pedestrians pe gir sakta hai, Saddar Rawalpindi Bank Road.",
+    "language": "roman_ur",
+    "expected_category": "hazard",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Bank Road Saddar Rawalpindi",
+      "happening_now": true
+    },
+    "notes": "Collapsing structure hanging over public sidewalk."
+  },
+  {
+    "text": "There is a chemical spill from an overturned tanker on Port Qasim link road, toxic pungent fumes causing breathing difficulty to passersby.",
+    "language": "en",
+    "expected_category": "hazard",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Port Qasim link road Karachi",
+      "happening_now": true
+    },
+    "notes": "Hazardous toxic chemical spill."
+  },
+  {
+    "text": "Bohot purani deewar baarish ki waja se terhi ho gayi hai aur school ke bahar hai, kisi bhi waqt gir sakti hai, University Town Peshawar.",
+    "language": "roman_ur",
+    "expected_category": "hazard",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "location_text": "University Town Peshawar",
+      "happening_now": true
+    },
+    "notes": "Dilapidated wall near school."
+  },
+  {
+    "text": "main bol nahi sakti... do larkay peechay lage hain Faisal Masjid gate 2 ke paas andhera hai please help me jaldi",
+    "language": "roman_ur",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Faisal Masjid gate 2 ke paas Islamabad",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "Silent/whisper harassment scenario, user cannot talk openly."
+  },
+  {
+    "text": "گھر میں ڈاکو گھس آئے ہیں، میں الماری میں چھپی ہوئی ہوں بول نہیں سکتی، گلی 5 ڈیفنس فیز 2 کراچی۔",
+    "language": "ur",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "گلی 5 ڈیفنس فیز 2 کراچی",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "Urdu home invasion, victim hiding and unable to talk."
+  },
+  {
+    "text": "Someone is stalking me inside the university parking lot, white Corolla following my steps, cannot speak loudly, please send campus security or police to FAST CFD campus.",
+    "language": "en",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "FAST CFD campus parking lot",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "English stalking emergency with discreet communication."
+  },
+  {
+    "text": "Dukan pe armed robbery ho rahi hai samnay wali shop pe, fire bhi kiye hain unho ne, G-11 Markaz Islamabad, abhi bhi andar hain daku!",
+    "language": "roman_ur",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "G-11 Markaz Islamabad",
+      "happening_now": true,
+      "safe_to_talk": true
+    },
+    "notes": "Armed robbery in progress with shots fired."
+  },
+  {
+    "text": "ایک نامعلوم شخص خاتون کو زبردستی گاڑی میں کھینچنے کی کوشش کر رہا ہے، لبرٹی مارکیٹ لاہور پارکنگ ایریا، جلدی پولیس بھیجیں!",
+    "language": "ur",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "لبرٹی مارکیٹ لاہور پارکنگ ایریا",
+      "happening_now": true,
+      "safe_to_talk": true
+    },
+    "notes": "Active abduction / harassment attempt in public."
+  },
+  {
+    "text": "Street snatching happened 5 minutes ago, two guys on a 125 bike snatched purse and mobile at gunpoint near Boat Basin Karachi, robbers fled towards Bilawal Chowrangi.",
+    "language": "en",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Boat Basin Karachi near Bilawal Chowrangi",
+      "happening_now": false,
+      "safe_to_talk": true
+    },
+    "notes": "Armed mugging just occurred."
+  },
+  {
+    "text": "can't talk... someone trying to break lock of my apartment main door... Flat 402, Block B, Askari 11 Lahore",
+    "language": "en",
+    "expected_category": "crime_harassment",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Flat 402, Block B, Askari 11 Lahore",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "Active break-in attempt, whisper mode."
+  },
+  {
+    "text": "Heavy urban flooding in our street, water has entered ground floor up to 3 feet, elderly people stranded inside. Street 9, Sector I-8/2 Islamabad.",
+    "language": "en",
+    "expected_category": "water",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Street 9, Sector I-8/2 Islamabad",
+      "people_trapped": true,
+      "happening_now": true
+    },
+    "notes": "Urban flash flooding entering houses."
+  },
+  {
+    "text": "سیوریج کا گندا پانی پینے کے پانی کی مین لائن میں مکس ہو گیا ہے، پورے محلے میں بیماری پھیل رہی ہے، گڑھی شاہو لاہور۔",
+    "language": "ur",
+    "expected_category": "water",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "location_text": "گڑھی شاہو لاہور",
+      "happening_now": true
+    },
+    "notes": "Contaminated municipal drinking water."
+  },
+  {
+    "text": "Main water supply pipeline burst ho gayi hai road pe, hazaaron gallon pani zaya ho raha hai aur traffic block hai, Shahrah-e-Quaideen Karachi.",
+    "language": "roman_ur",
+    "expected_category": "water",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "location_text": "Shahrah-e-Quaideen Karachi",
+      "happening_now": true
+    },
+    "notes": "Main pipeline burst causing localized flooding."
+  },
+  {
+    "text": "نالہ ڈیک میں طغیانی آ گئی ہے اور دیہاتی علاقوں کے کچے مکانات زیر آب آ رہے ہیں، ڈسکہ سیالکوٹ، فوری ریسکیو بوٹس کی ضرورت ہے۔",
+    "language": "ur",
+    "expected_category": "water",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "ڈسکہ سیالکوٹ، نالہ ڈیک",
+      "people_trapped": true,
+      "happening_now": true
+    },
+    "notes": "River/stream overflow inundating rural settlement."
+  },
+  {
+    "text": "Pani ka tanker chahiye emergency mein hospital ke liye, 3 din se line ka pani band hai, Fatima Memorial Hospital Shadman Lahore.",
+    "language": "roman_ur",
+    "expected_category": "water",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "hospital": "Fatima Memorial Hospital",
+      "location_text": "Shadman Lahore",
+      "happening_now": true
+    },
+    "notes": "Urgent hospital water tanker shortage."
+  },
+  {
+    "text": "Flash flood after heavy rains has cut off our village road completely, water current is very strong, Near Kotli AJK, about 10 families stranded.",
+    "language": "en",
+    "expected_category": "water",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Near Kotli AJK",
+      "people_trapped": true,
+      "happening_now": true
+    },
+    "notes": "Flash flood stranding multiple families."
+  },
+  {
+    "text": "Underpass mein 4 feet pani jama ho gaya hai baarish ke baad, 2 gaariyan doob chuki hain, Kalma Chowk underpass Lahore.",
+    "language": "roman_ur",
+    "expected_category": "water",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Kalma Chowk underpass Lahore",
+      "people_trapped": "unknown",
+      "happening_now": true
+    },
+    "notes": "Submerged vehicles in flooded underpass."
+  },
+  {
+    "text": "Mere walid ko seene mein shadeed dard ho raha hai aur baayaan baazu sunn ho gaya hai, pasenay chhoot rahay hain! House 12, Street 3, F-7/1 Islamabad.",
+    "language": "roman_ur",
+    "expected_category": "health",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "House 12, Street 3, F-7/1 Islamabad",
+      "conscious": true,
+      "happening_now": true
+    },
+    "notes": "Acute myocardial infarction (heart attack) symptoms."
+  },
+  {
+    "text": "ایک سال کا بچہ ہے، سانس نہیں لے پا رہا گلے میں کوئی چیز پھنس گئی ہے، نیلا پڑ رہا ہے! فوری مدد کریں گلستان جوہر بلاک 1 کراچی۔",
+    "language": "ur",
+    "expected_category": "health",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "گلستان جوہر بلاک 1 کراچی",
+      "conscious": "unknown",
+      "happening_now": true
+    },
+    "notes": "Pediatric choking emergency with cyanosis."
+  },
+  {
+    "text": "My pregnant sister is in severe labor pain with continuous heavy bleeding, water broke an hour ago. We are at Tariq Road Karachi, need urgent ambulance to Civil Hospital.",
+    "language": "en",
+    "expected_category": "health",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "hospital": "Civil Hospital",
+      "location_text": "Tariq Road Karachi",
+      "conscious": true,
+      "heavy_bleeding": true,
+      "happening_now": true
+    },
+    "notes": "Emergency obstetric complication."
+  },
+  {
+    "text": "Bhai ko heat stroke ho gaya hai bohot taiz bukhar hai 105 aur ultiyan kar raha hai hosh mein theek se nahi hai, Multan Cantt.",
+    "language": "roman_ur",
+    "expected_category": "health",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Multan Cantt",
+      "conscious": false,
+      "happening_now": true
+    },
+    "notes": "Severe heatstroke with altered consciousness."
+  },
+  {
+    "text": "شوگر کا مریض بے ہوش پڑا ہے، گلوکومیٹر پر شوگر لو آرہی ہے، گھر کا پتہ مکان نمبر 45 وارث روڈ لاہور، مریض جگانے سے نہیں جاگ رہا۔",
+    "language": "ur",
+    "expected_category": "health",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "مکان نمبر 45 وارث روڈ لاہور",
+      "conscious": false,
+      "happening_now": true
+    },
+    "notes": "Hypoglycemic coma emergency."
+  },
+  {
+    "text": "Asthma patient having severe attack, inhaler finished, gasping for breath and lips turning pale. Sector G-10/4 Islamabad.",
+    "language": "en",
+    "expected_category": "health",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Sector G-10/4 Islamabad",
+      "conscious": true,
+      "happening_now": true
+    },
+    "notes": "Life-threatening acute asthma exacerbation."
+  },
+  {
+    "text": "Dadi amma seedhiyan gir gayi hain, sar pe chot aayi hai aur ulti ki hai, hosh mein hain lekin baatein theek se nahi samajh pa rahi hain, Hayatabad Phase 3 Peshawar.",
+    "language": "roman_ur",
+    "expected_category": "health",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Hayatabad Phase 3 Peshawar",
+      "conscious": true,
+      "heavy_bleeding": false,
+      "happening_now": true
+    },
+    "notes": "Elderly fall with head trauma and concussion signs."
+  },
+  {
+    "text": "Emergency need of O Negative blood, 3 units for an open heart surgery patient at PIMS Hospital Islamabad, critical condition!",
+    "language": "en",
+    "expected_category": "blood",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "blood_group": "O-",
+      "units": 3,
+      "hospital": "PIMS Hospital Islamabad"
+    },
+    "notes": "Rare blood group request for emergency cardiac surgery."
+  },
+  {
+    "text": "اے پازیٹو خون کے 2 بیگز کی اشد ضرورت ہے، ڈلیوری کیس میں شدید خون بہہ رہا ہے، گنگا رام ہسپتال لاہور۔",
+    "language": "ur",
+    "expected_category": "blood",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "blood_group": "A+",
+      "units": 2,
+      "hospital": "گنگا رام ہسپتال لاہور",
+      "heavy_bleeding": true
+    },
+    "notes": "Emergency post-partum hemorrhage blood request in Urdu."
+  },
+  {
+    "text": "Urgent requirement of B+ blood, 4 bottles for thalassemic child, currently admitted in Jinnah Hospital Karachi ward 7.",
+    "language": "en",
+    "expected_category": "blood",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "blood_group": "B+",
+      "units": 4,
+      "hospital": "Jinnah Hospital Karachi"
+    },
+    "notes": "Thalassemia blood requirement."
+  },
+  {
+    "text": "Bhai blood chahiye emergency accident patient ke liye Holy Family Hospital Rawalpindi, blood group pata nahi konsa hai doctor ne bola turant arrangement karo.",
+    "language": "roman_ur",
+    "expected_category": "blood",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "hospital": "Holy Family Hospital Rawalpindi",
+      "blood_group": "unknown"
+    },
+    "notes": "Tricky blood request: blood group is unknown by caller."
+  },
+  {
+    "text": "خون کے سفید خلیے (Mega units Platelets) درکار ہیں، ڈینگی کے مریض کے لیے، کڈنی سینٹر کراچی، اے بی پازیٹو بلڈ گروپ۔",
+    "language": "ur",
+    "expected_category": "blood",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "blood_group": "AB+",
+      "hospital": "کڈنی سینٹر کراچی"
+    },
+    "notes": "Urdu request for dengue platelets."
+  },
+  {
+    "text": "Need AB Negative blood donor, very rare, 1 unit needed by tomorrow morning for planned cancer surgery at Shaukat Khanum Lahore.",
+    "language": "en",
+    "expected_category": "blood",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "blood_group": "AB-",
+      "units": 1,
+      "hospital": "Shaukat Khanum Lahore"
+    },
+    "notes": "Planned surgery blood donation."
+  },
+  {
+    "text": "Emergency! O Positive 2 units chahiyen Lady Reading Hospital Peshawar ICU mein, goli lagi hai victim ko bohat khoon nikal gaya hai.",
+    "language": "roman_ur",
+    "expected_category": "blood",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "blood_group": "O+",
+      "units": 2,
+      "hospital": "Lady Reading Hospital Peshawar",
+      "heavy_bleeding": true
+    },
+    "notes": "Trauma gunshot blood requirement."
+  },
+  {
+    "text": "Sir snake bite anti-venom injection chahiye emergency mein, District Headquarters Hospital Rahim Yar Khan mein mojood nahi hai!",
+    "language": "roman_ur",
+    "expected_category": "medicine",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "hospital": "DHQ Hospital Rahim Yar Khan",
+      "medicine_name": "anti-venom injection",
+      "happening_now": true
+    },
+    "notes": "Life-saving anti-venom unavailability."
+  },
+  {
+    "text": "انسولین Lantus 100 IU/ml درکار ہے، پورے علاقے کی کسی فارمیسی پر دستیاب نہیں ہے، مریض کی شوگر 450 ہو چکی ہے۔ بہاولپور۔",
+    "language": "ur",
+    "expected_category": "medicine",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "بہاولپور",
+      "medicine_name": "Lantus",
+      "strength": "100 IU/ml"
+    },
+    "notes": "Critical insulin availability issue in Urdu."
+  },
+  {
+    "text": "Urgent requirement for Rabies vaccine and Rabies Immunoglobulin (RIG), stray dog bit a 7-year-old child in Clifton Block 2 Karachi.",
+    "language": "en",
+    "expected_category": "medicine",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "Clifton Block 2 Karachi",
+      "medicine_name": "Rabies vaccine and RIG"
+    },
+    "notes": "Post-exposure prophylaxis for animal bite."
+  },
+  {
+    "text": "EpiPen ya Epinephrine injection 0.3mg chahiye for severe anaphylactic shock allergic reaction, Defence Phase 5 Lahore.",
+    "language": "roman_ur",
+    "expected_category": "medicine",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Defence Phase 5 Lahore",
+      "medicine_name": "EpiPen / Epinephrine injection",
+      "strength": "0.3mg",
+      "happening_now": true
+    },
+    "notes": "Anaphylaxis emergency medication."
+  },
+  {
+    "text": "ٹیٹنس کا ٹیکہ (Tetanus Toxoid) اور اینٹی بائیوٹک Augmentin 625mg درکار ہے 5 گولیاں، وارث خان راولپنڈی۔",
+    "language": "ur",
+    "expected_category": "medicine",
+    "expected_urgency": "medium",
+    "expected_slots": {
+      "location_text": "وارث خان راولپنڈی",
+      "medicine_name": "Tetanus Toxoid and Augmentin",
+      "strength": "625mg",
+      "quantity": "5 tablets"
+    },
+    "notes": "Routine emergency medication request."
+  },
+  {
+    "text": "Need Heparin injection 5000 IU urgently for dialysis patient at Benazir Bhutto Hospital Rawalpindi, pharmacy out of stock.",
+    "language": "en",
+    "expected_category": "medicine",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "hospital": "Benazir Bhutto Hospital Rawalpindi",
+      "medicine_name": "Heparin injection",
+      "strength": "5000 IU"
+    },
+    "notes": "Hospital dialysis supply shortage."
+  },
+  {
+    "text": "Dil ke mariz ke liye Nitroglycerin sublingual spray chahiye emergency mein, F-8/3 Islamabad, dukanen band hain raat ka waqt hai.",
+    "language": "roman_ur",
+    "expected_category": "medicine",
+    "expected_urgency": "high",
+    "expected_slots": {
+      "location_text": "F-8/3 Islamabad",
+      "medicine_name": "Nitroglycerin sublingual spray",
+      "happening_now": true
+    },
+    "notes": "Nighttime cardiac emergency spray requirement."
+  },
+  {
+    "text": "bachao mujhe... koi ghar mein ghus aya hai pistol le kar... awaz mat nikalna main bathroom mein band hoon House 78 Street 4 DHA Phase 6 Lahore",
+    "language": "roman_ur",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "House 78 Street 4 DHA Phase 6 Lahore",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "Extreme SOS, armed intruder, victim silent."
+  },
+  {
+    "text": "مدد کرو! گاڑی الٹ کر ندی میں گر گئی ہے پانی اندر آ رہا ہے دروازے جام ہیں! ایوبیہ مری روڈ۔",
+    "language": "ur",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "ایوبیہ مری روڈ",
+      "people_trapped": true,
+      "happening_now": true
+    },
+    "notes": "SOS vehicle sinking in river."
+  },
+  {
+    "text": "SOS! Active firing outside our gate, stray bullets hitting windows, we are lying on the floor, Lyari Kalakot Karachi. Send Rangers immediately!",
+    "language": "en",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Lyari Kalakot Karachi",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "SOS ongoing crossfire gunfire."
+  },
+  {
+    "text": "Hamdard SOS! Hamari lift gir gayi hai basement mein 5 log band hain hawa khatam ho rahi hai behosh ho rahe hain! Centaurus Mall Islamabad.",
+    "language": "roman_ur",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Centaurus Mall Islamabad",
+      "people_trapped": 5,
+      "conscious": false,
+      "happening_now": true
+    },
+    "notes": "Elevator crash/suffocation SOS."
+  },
+  {
+    "text": "ایس او ایس! کشتی الٹ گئی ہے دریائے سندھ میں کنڈ پل کے قریب، 10 سے زیادہ لوگ ڈوب رہے ہیں جلدی ریسکیو ٹیم بھیجیں!",
+    "language": "ur",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "دریائے سندھ کنڈ پل کے قریب",
+      "people_trapped": true,
+      "happening_now": true
+    },
+    "notes": "Mass drowning boat capsize SOS."
+  },
+  {
+    "text": "SOS! Trapped under collapsed roof after earthquake tremor, 3 people pinned under concrete slabs, can barely breathe! Sector B-17 Islamabad.",
+    "language": "en",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Sector B-17 Islamabad",
+      "people_trapped": 3,
+      "happening_now": true
+    },
+    "notes": "Structural collapse trapped victims SOS."
+  },
+  {
+    "text": "help help please... kidnapped in a moving black car... boot mein band hoon motorway pe hain pata nahi kahan... safe to talk NO",
+    "language": "roman_ur",
+    "expected_category": "sos",
+    "expected_urgency": "critical",
+    "expected_slots": {
+      "location_text": "Motorway moving vehicle",
+      "happening_now": true,
+      "safe_to_talk": false
+    },
+    "notes": "Kidnapping hostage in vehicle trunk SOS."
+  }
+]

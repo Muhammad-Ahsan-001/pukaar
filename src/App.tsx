@@ -1,12 +1,19 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { RequireAuth } from './components/auth/RequireAuth'
+import { LocationModeGate } from './components/location'
 import { loadMapCanvas } from './components/map/loadMapCanvas'
-import { onboardingSeen } from './components/onboarding/progress'
 import { PwaLayer } from './components/pwa/PwaLayer'
 import { Spinner } from './components/ui'
-import { AuthProvider, homeFor, isProfileOnboarded, useAuth } from './hooks/useAuth'
+import { AuthProvider, homeFor, useAuth } from './hooks/useAuth'
+import { LocationModeProvider } from './hooks/useLocationMode'
 import { I18nProvider, loadNamespaces, type LazyNamespace } from './lib/i18n'
-import type { Role } from './lib/types'
+
+/**
+ * Two routers chosen by pathname (docs/CONTRACT-PUKAAR.md §6.1, DECISIONS): the website at `/` (no basename) and the
+ * app at `/app` (basename "/app"). Inside the app router every path is router-relative ('/map', not '/app/map');
+ * crossing between website and app uses window.location.assign. Legacy root paths (/map, /sos, ...) redirect to /app.
+ */
 
 /**
  * A lazy page whose area strings (lazy i18n namespaces) download in parallel with its chunk, so it never renders
@@ -17,91 +24,124 @@ function lazyPage<P extends object>(load: () => Promise<{ default: ComponentType
   return lazy(() => Promise.all([load(), loadNamespaces(...ns).catch(() => undefined)]).then(([m]) => m))
 }
 
-const Landing = lazyPage(() => import('./pages/Landing'), 'landing')
-const Login = lazyPage(() => import('./pages/Login'), 'auth')
+// ---- website router pages
+const Website = lazyPage(() => import('./pages/Website'), 'website', 'landing', 'quick')
+const TrackPage = lazy(() => import('./pages/TrackPage'))
+
+// ---- app router pages
+const Login = lazyPage(() => import('./pages/Login'), 'auth', 'quick')
 const Onboarding = lazyPage(() => import('./pages/Onboarding'), 'onboarding')
 // the Leaflet canvas chunk starts downloading together with the map page (no waterfall); the shell paints first
 const MapPage = lazy(() => {
   void loadMapCanvas().catch(() => undefined)
   return import('./pages/MapPage')
 })
-const MePage = lazyPage(() => import('./pages/MePage'), 'auth')
-const Dashboard = lazyPage(() => import('./pages/Dashboard'), 'dashboard')
+const MePage = lazyPage(() => import('./pages/MePage'), 'auth', 'qatra')
+const Dashboard = lazyPage(() => import('./pages/Dashboard'), 'dashboard', 'trace', 'qatra', 'milgayi')
+const Command = lazyPage(() => import('./pages/Command'), 'command', 'dashboard', 'trace')
 const OrgRegister = lazyPage(() => import('./pages/OrgRegister'), 'auth')
+const OrgPending = lazyPage(() => import('./pages/OrgPending'), 'auth')
 const Admin = lazyPage(() => import('./pages/Admin'), 'admin', 'auth')
 const SosPage = lazy(() => import('./pages/SosPage'))
+const HamdardHome = lazy(() => import('./pages/HamdardHome'))
+const HamdardPage = lazyPage(() => import('./pages/HamdardPage'), 'trace')
+const Qatra = lazyPage(() => import('./pages/Qatra'), 'qatra')
+const QatraRequest = lazyPage(() => import('./pages/QatraRequest'), 'qatra', 'trace')
+const MilGayi = lazyPage(() => import('./pages/MilGayi'), 'milgayi')
+const MilGayiRequest = lazyPage(() => import('./pages/MilGayiRequest'), 'milgayi', 'trace')
 
 function FullScreenSpinner() {
   return <div className="flex h-full items-center justify-center text-brand-700"><Spinner className="size-10" /></div>
 }
 
-/** Routes a not-yet-onboarded citizen is never pulled away from (SOS must open instantly, always). */
-const ONBOARDING_EXEMPT = new Set(['/onboarding', '/sos'])
+/** True for `/app` and everything under it. */
+function isAppPath(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/')
+}
 
-let anonSignIn: Promise<void> | null = null
-
-/** No session on a route that must work immediately (SOS): start an anonymous citizen session instead of /login. */
-function AnonSignIn({ from }: { from: string }) {
-  const { signInAnonymously } = useAuth()
-  const [failed, setFailed] = useState(false)
+/** Old root paths (bookmarks, old service workers, old push links): leave the website router for the same page under /app. */
+function LegacyRedirect() {
+  const loc = useLocation()
   useEffect(() => {
-    let alive = true
-    // shared promise: StrictMode's double effect run must not create two anonymous users
-    anonSignIn ??= signInAnonymously().finally(() => { anonSignIn = null })
-    anonSignIn.catch(() => { if (alive) setFailed(true) })
-    return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount (the auth context re-creates the function)
-  }, [])
-  if (failed) return <Navigate to="/login" replace state={{ from }} />
+    window.location.replace('/app' + loc.pathname + loc.search + loc.hash)
+  }, [loc.pathname, loc.search, loc.hash])
   return <FullScreenSpinner />
 }
 
-/**
- * Requires a session; optionally restricts roles. Anonymous users are citizens.
- * `anon`: with no session, sign in anonymously right here instead of sending the user to /login.
- * A signed-in citizen whose profile.onboarded_at is null (and not a demo account) is sent to /onboarding once
- * per account and device (the flag is set by the Onboarding page), so it can never loop.
- */
-function RequireAuth({ children, roles, anon }: { children: ReactNode; roles?: Role[]; anon?: boolean }) {
-  const { session, profile, loading } = useAuth()
-  const loc = useLocation()
+const LEGACY_PATHS = ['/map', '/report', '/pin/*', '/me', '/dashboard', '/admin', '/sos', '/login', '/onboarding', '/org/*']
+
+function WebsiteRouter() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<FullScreenSpinner />}>
+        <Routes>
+          <Route path="/" element={<Website />} />
+          {/* public live SOS tracking (token, no auth) */}
+          <Route path="/track/:token" element={<TrackPage />} />
+          {LEGACY_PATHS.map((p) => <Route key={p} path={p} element={<LegacyRedirect />} />)}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  )
+}
+
+/** /app: no session → /login; otherwise the role's home (homeFor, W1). */
+function AppIndex() {
+  const { session, role, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
-  if (!session) return anon ? <AnonSignIn from={loc.pathname + loc.search} /> : <Navigate to="/login" replace state={{ from: loc.pathname }} />
-  if (roles && profile && !roles.includes(profile.role)) return <Navigate to={homeFor(profile.role)} replace />
-  const ownProfile = profile && profile.id === session.user.id ? profile : null
-  if (ownProfile && !isProfileOnboarded(ownProfile) && !ONBOARDING_EXEMPT.has(loc.pathname) && !onboardingSeen(ownProfile.id)) {
-    return <Navigate to="/onboarding" replace />
-  }
-  return <>{children}</>
+  if (!session) return <Navigate to="/login" replace />
+  return <Navigate to={homeFor(role)} replace />
+}
+
+function AppRouter() {
+  return (
+    <LocationModeProvider>
+      <BrowserRouter basename="/app">
+        {/* global PWA UI: offline pill, update + install prompts, toasts (incl. foreground push), push token sync */}
+        <PwaLayer />
+        {/* first-load location explainer / far-from-Islamabad modal (W2) */}
+        <LocationModeGate />
+        <Suspense fallback={<FullScreenSpinner />}>
+          <Routes>
+            <Route path="/" element={<AppIndex />} />
+            {/* citizen home; other roles are sent to their own home */}
+            <Route path="/home" element={<RequireAuth roles={['citizen']}><HamdardHome /></RequireAuth>} />
+            <Route path="/hamdard" element={<RequireAuth anon><HamdardPage /></RequireAuth>} />
+            {/* MapPage renders the report sheet (/report) and pin sheet (/pin/:id) over the map */}
+            <Route path="/map" element={<RequireAuth><MapPage /></RequireAuth>} />
+            <Route path="/report" element={<RequireAuth><MapPage /></RequireAuth>} />
+            <Route path="/pin/:id" element={<RequireAuth><MapPage /></RequireAuth>} />
+            <Route path="/me" element={<RequireAuth><MePage /></RequireAuth>} />
+            <Route path="/login" element={<Login />} />
+            {/* no session needed: onboarding signs in after the (mock) SMS step */}
+            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/org/register" element={<RequireAuth roles={['ngo', 'responder']}><OrgRegister /></RequireAuth>} />
+            <Route path="/org/pending" element={<RequireAuth roles={['ngo', 'responder']}><OrgPending /></RequireAuth>} />
+            <Route path="/dashboard" element={<RequireAuth roles={['ngo', 'responder', 'admin', 'command']}><Dashboard /></RequireAuth>} />
+            <Route path="/command" element={<RequireAuth roles={['command', 'admin']}><Command /></RequireAuth>} />
+            {/* SOS must render even with no session (call buttons + SMS work offline / signed out) */}
+            <Route path="/sos" element={<RequireAuth anon allowNoSession><SosPage /></RequireAuth>} />
+            <Route path="/qatra" element={<RequireAuth anon><Qatra /></RequireAuth>} />
+            <Route path="/qatra/:id" element={<RequireAuth><QatraRequest /></RequireAuth>} />
+            <Route path="/milgayi" element={<RequireAuth anon><MilGayi /></RequireAuth>} />
+            <Route path="/milgayi/:id" element={<RequireAuth><MilGayiRequest /></RequireAuth>} />
+            <Route path="/admin" element={<RequireAuth roles={['admin']}><Admin /></RequireAuth>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </LocationModeProvider>
+  )
 }
 
 export default function App() {
+  // chosen once per page load: website ↔ app navigation is a full page load (window.location.assign)
+  const app = isAppPath(window.location.pathname)
   return (
     <I18nProvider>
       <AuthProvider>
-        <BrowserRouter>
-          {/* global PWA UI: offline pill, update + install prompts, toasts (incl. foreground push), push token sync */}
-          <PwaLayer />
-          <Suspense fallback={<FullScreenSpinner />}>
-            <Routes>
-              <Route path="/" element={<Landing />} />
-              <Route path="/login" element={<Login />} />
-              {/* no session needed: onboarding signs in anonymously after the (mock) SMS step */}
-              <Route path="/onboarding" element={<Onboarding />} />
-              {/* MapPage renders the report sheet (/report) and pin sheet (/pin/:id) over the map */}
-              <Route path="/map" element={<RequireAuth><MapPage /></RequireAuth>} />
-              <Route path="/report" element={<RequireAuth><MapPage /></RequireAuth>} />
-              <Route path="/pin/:id" element={<RequireAuth><MapPage /></RequireAuth>} />
-              <Route path="/me" element={<RequireAuth><MePage /></RequireAuth>} />
-              <Route path="/dashboard" element={<RequireAuth roles={['ngo', 'responder', 'admin']}><Dashboard /></RequireAuth>} />
-              <Route path="/org/register" element={<RequireAuth roles={['ngo', 'responder']}><OrgRegister /></RequireAuth>} />
-              {/* SOS (women's safety): discreet listening + threat detection -> police alert */}
-              <Route path="/sos" element={<RequireAuth anon><SosPage /></RequireAuth>} />
-              <Route path="/admin" element={<RequireAuth roles={['admin']}><Admin /></RequireAuth>} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
+        {app ? <AppRouter /> : <WebsiteRouter />}
       </AuthProvider>
     </I18nProvider>
   )
