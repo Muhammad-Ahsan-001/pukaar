@@ -72,17 +72,21 @@ const LEGACY_PATHS = ['/map', '/report', '/pin/*', '/me', '/dashboard', '/admin'
 
 function WebsiteRouter() {
   return (
-    <BrowserRouter>
-      <Suspense fallback={<FullScreenSpinner />}>
-        <Routes>
-          <Route path="/" element={<Website />} />
-          {/* public live SOS tracking (token, no auth) */}
-          <Route path="/track/:token" element={<TrackPage />} />
-          {LEGACY_PATHS.map((p) => <Route key={p} path={p} element={<LegacyRedirect />} />)}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    <LocationModeProvider>
+      <BrowserRouter>
+        {/* demo script: a judge opening the site gets the location modal on `/` (gate allows only `/` here) */}
+        <LocationModeGate />
+        <Suspense fallback={<FullScreenSpinner />}>
+          <Routes>
+            <Route path="/" element={<Website />} />
+            {/* public live SOS tracking (token, no auth) */}
+            <Route path="/track/:token" element={<TrackPage />} />
+            {LEGACY_PATHS.map((p) => <Route key={p} path={p} element={<LegacyRedirect />} />)}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </LocationModeProvider>
   )
 }
 
