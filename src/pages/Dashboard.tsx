@@ -359,7 +359,9 @@ export function DashboardBody({ orgs, pendingOrgs, seesAll, onUnknownOrg }: {
   }, [byCluster, loading])
 
   const alarm = useMemo(() => {
-    const list = alarmQ.map((c) => byCluster.get(c)).filter((a): a is DashAssignment => Boolean(a && waitingAck(a)))
+    // never ring for stale alerts (old demo / test rows touched by a realtime update): 3 h, same as escalation max age
+    const fresh = (a: DashAssignment) => Date.now() - ts(a.alerted_at) < 3 * 60 * 60 * 1000
+    const list = alarmQ.map((c) => byCluster.get(c)).filter((a): a is DashAssignment => Boolean(a && waitingAck(a) && fresh(a)))
     // newest first within the same tier: an alert that just arrived must not hide behind an older one still ringing
     list.sort((a, b) => Number(isSos(b)) - Number(isSos(a))
       || (URGENCY_META[b.urgency]?.rank ?? 1) - (URGENCY_META[a.urgency]?.rank ?? 1)
