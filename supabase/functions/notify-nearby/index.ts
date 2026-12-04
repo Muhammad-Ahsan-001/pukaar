@@ -1,3 +1,6 @@
+// Pukaar · nearby alerts: warns citizens around a verified high/critical incident (spec §2.8, proactive Hamdard),
+// once per cluster, through the single notifyUsers push path. Reporters themselves are never re-alerted.
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST /notify-nearby {cluster_id} -> {notified}
 // Internal / scripts. Alerts citizens within NEARBY_RADIUS_M (excluding the cluster's reporters), at most once per
 // cluster (clusters.nearby_notified_at). Signed-in users may only trigger it for verified high/critical pins.

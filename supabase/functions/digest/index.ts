@@ -1,3 +1,6 @@
+// Pukaar · area digest: the short "what's happening near you" summary on the Hamdard home and the responders'
+// "Today's summary" card. AI text is labelled AI-assessed in the UI; OpenAI only (model IDs in _shared/models.ts).
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST {mode:'nearby', lat, lng, radius_m?, ui_language?} | {mode:'daily', org_id?, ui_language?}
 //   -> {en, ur, provider, generated_at, pin_count, ai, audio_url?}
 // nearby: open map pins around a point (no sign-in needed). daily: last 24 h — the caller's org assignments when

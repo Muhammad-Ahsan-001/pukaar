@@ -1,3 +1,6 @@
+// Pukaar · Verification agent entry point: duplicate clustering (same category, 300 m, 6 h, embedding similarity),
+// confidence + reason, with deterministic guard rails in _shared/verify.ts. Every step is written to agent_trace.
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST /verify-report {cluster_id} -> {cluster_id, status, confidence, reason, provider}
 // Internal / scripts (service role) or any signed-in user. The hot path runs _shared/verify.ts inline instead.
 // When the cluster just became verified it is escalated exactly like the inline path (route + nearby alerts).

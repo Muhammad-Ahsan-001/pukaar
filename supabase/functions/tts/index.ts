@@ -1,3 +1,6 @@
+// Pukaar · Hamdard's voice for the turn-based fallback, digests and guided voice prompts (Urdu + English), with the
+// default voice from _shared/models.ts. Cached by content hash so repeated phrases cost nothing.
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST {text, lang: 'ur'|'en'} -> {url, cached}
 // Content-addressed cache: sha256(model|voice|lang|text) -> public bucket `tts-cache/{hash}.mp3` (see _shared/ttsCache.ts).
 import { HttpError, json, readJson, serve } from '../_shared/http.ts'

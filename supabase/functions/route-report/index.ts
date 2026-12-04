@@ -1,3 +1,6 @@
+// Pukaar · manual / script routing entry point. Dispatch itself (capability x availability x road ETA, dispatch-first
+// for critical reports, conflict flags) lives in _shared/agents/dispatch.ts and _shared/route.ts.
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST /route-report {cluster_id} -> {assignments: {org_id, org_name, distance_m, pushed}[]}
 // Internal / scripts. Service-role callers may route any cluster; signed-in users only clusters that qualify
 // (verified, or high/critical urgency) — the same rule the inline pipeline applies.

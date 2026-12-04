@@ -1,3 +1,6 @@
+// Pukaar · classic intake chat kept for the report sheet. Hamdard's own conversation (Realtime voice, turn-based and
+// text) runs in hamdard/ + hamdard-tools/ with the Intake / Verification / Dispatch agents.
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST /report-chat — one turn of the AI intake conversation (docs/CONTRACT-1B.md "report-chat").
 // Request / response = ReportChatRequest / ReportChatResponse (src/lib/attributes.ts). Stateless: the client keeps
 // the conversation and sends it back every turn; nothing is written to the database here.

@@ -1,3 +1,5 @@
+// Voice guidance button (illiterate-first UX): plays the Urdu / English prompt for the current step, so people who
+// cannot read can follow onboarding and Hamdard screens by ear. Prompts: src/lib/voice/prompts.json -> public/voice/.
 import clsx from 'clsx'
 import { Volume2 } from 'lucide-react'
 import { useEffect } from 'react'

@@ -1,3 +1,5 @@
+// Pukaar · citizen confirm / dispute votes that feed the Verification agent's confidence ("Why this?" shows them).
+// Deployed with verify_jwt = false; every caller is authenticated in code (_shared/supabase.ts).
 // POST /vote {cluster_id, vote: 'confirm'|'dispute'} -> {status, confidence, confirm_count, dispute_count, ai_reason}
 // Casts the vote AS THE USER (RPC cast_vote), re-verifies the cluster inline and, when it just became verified,
 // routes it to responders (+ nearby alerts in the background for high/critical).
