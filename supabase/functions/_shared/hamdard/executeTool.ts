@@ -27,7 +27,7 @@ import {
   UNKNOWN_VALUE,
 } from '../contract.ts'
 import { GPS_CONFLICT_M, maxUrgency } from '../dispatchRules.ts'
-import { distanceM, geocodeCandidates, reverseGeocode } from '../geocode.ts'
+import { distanceM, geocodeCandidates } from '../geocode.ts'
 import { background, HttpError } from '../http.ts'
 import { createMedicineRequest } from '../milgayiCore.ts'
 import { createBloodRequest } from '../qatraCore.ts'
@@ -35,6 +35,7 @@ import { currentAttributes, normalizeAttributeKey, previewAttributes } from '../
 import { fmtPk } from '../time.ts'
 import { trace } from '../trace.ts'
 import { type Conversation, isJudgeSession, loadConversation, type ProfileInfo, profileFor, saveState } from './conversation.ts'
+import { photonSearch, placeLabel } from './places.ts'
 import { ORG_TYPE_SPOKEN, questionFor, slotSpec } from './playbooks.ts'
 import { createReportSafe, dispatchFirstSafe, latestReportId, movePoint, reportStatusView, writeAnswers } from './reports.ts'
 import {
@@ -289,7 +290,17 @@ export async function locatePlace(e: Engine, placeText: string, cleanedQuery: st
   const query = (cleanedQuery && cleanedQuery.trim()) || placeText
   const gps = validLatLng(e.ctx.gps_lat, e.ctx.gps_lng) ? { lat: e.ctx.gps_lat as number, lng: e.ctx.gps_lng as number } : null
   const bias = e.ctx.location_mode === 'my_location' ? (gps ?? (validLatLng(e.ctx.lat, e.ctx.lng) ? { lat: e.ctx.lat as number, lng: e.ctx.lng as number } : undefined)) : undefined
-  const { best, candidates } = await geocodeCandidates(query, { bias, lang: 'en' })
+  // Nominatim is often unreachable from the Edge runtime: Photon (OpenStreetMap) runs alongside as the second source
+  const pin = validLatLng(e.ctx.lat, e.ctx.lng) ? { lat: e.ctx.lat as number, lng: e.ctx.lng as number } : { lat: 33.6844, lng: 73.0479 }
+  const photonP = photonSearch(query, { bias: bias ?? pin, bounded: e.ctx.location_mode !== 'my_location', timeoutMs: 2500 })
+  let { best, candidates } = await geocodeCandidates(query, { bias, lang: 'en' })
+  if (!best) {
+    const ph = await photonP
+    if (ph.length) {
+      candidates = ph.map((c) => ({ ...c, source: 'nominatim' as const, query }))
+      best = candidates[0]
+    }
+  }
   s.place_text = placeText
   const out = {
     found: Boolean(best), lat: best?.lat ?? null, lng: best?.lng ?? null, label: best?.label ?? null,
@@ -315,25 +326,20 @@ export async function locatePlace(e: Engine, placeText: string, cleanedQuery: st
   return out
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return Promise.race([p, new Promise<T>((r) => { timer = setTimeout(() => r(fallback), ms) })]).finally(() => clearTimeout(timer))
-}
-
 /** Card for the report point (reverse-geocoded label), reason confirm_geocode / gps_conflict / no_location. */
 export async function locationCard(e: Engine, callId: string, o: { timeoutMs?: number } = {}): Promise<{ call_id: string; lat: number; lng: number; label: string; reason: LocationConfirmReason; alt: { lat: number; lng: number; label: string } | null }> {
   const s = e.state
   const p = currentPoint(s, e.ctx)
-  const lang = 'en' // labels stay Latin (place names); the Urdu UI shows them as-is
+  // labels stay Latin (place names); the Urdu UI shows them as-is
   if (!p) {
     const c = { lat: 33.6844, lng: 73.0479 }
     return { call_id: callId, lat: c.lat, lng: c.lng, label: 'Islamabad', reason: 'no_location', alt: null }
   }
   let label = p.label
   if (!label || p.source === 'demo_pin' || p.source === 'gps') {
-    const rev = reverseGeocode(p, { lang })
-    const r = o.timeoutMs ? await withTimeout(rev, o.timeoutMs, null) : await rev
-    label = r?.label ?? (e.ctx.location_mode === 'islamabad' ? 'Demo location, Islamabad' : 'Your location')
+    // known Islamabad points answer instantly ("I-8 Markaz, Islamabad"); else Nominatim ∥ Photon, then the sector
+    const r = await placeLabel(p, { timeoutMs: o.timeoutMs ?? 2500 })
+    label = r ?? (e.ctx.location_mode === 'islamabad' ? 'Demo location, Islamabad' : 'Your location')
   }
   const reason: LocationConfirmReason = s.gps_alt ? 'gps_conflict' : 'confirm_geocode'
   return { call_id: callId, lat: p.lat, lng: p.lng, label, reason, alt: s.gps_alt }

@@ -240,6 +240,8 @@ export function ProactiveInbox({ className }: { className?: string }) {
   const [items, setItems] = useState<ProactiveMessage[]>([])
   const [local, setLocal] = useState<Record<string, Local>>({})
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
+  // the inbox sits above "Talk to Hamdard": show one card and fold the rest, so the primary action stays on screen
+  const [showAll, setShowAll] = useState(false)
   const lastScanKey = useRef<string | null>(null)
   const pointRef = useRef<{ lat: number; lng: number } | null>(null)
   pointRef.current = reportPoint ? { lat: reportPoint.lat, lng: reportPoint.lng } : null
@@ -357,6 +359,10 @@ export function ProactiveInbox({ className }: { className?: string }) {
 
   if (!uid || !visible.length) return null
   const unreadCount = visible.filter((m) => !m.read_at && !m.responded_at).length
+  // a push-opened card (?pm=) further down the list unfolds the inbox so it can be scrolled to
+  const expanded = showAll || visible.findIndex((m) => m.id === highlightId) > 0
+  const shown = expanded ? visible : visible.slice(0, 1)
+  const folded = visible.length - shown.length
 
   return (
     <section aria-labelledby="pro-inbox" className={clsx('pk-pro-inbox', className)}>
@@ -370,10 +376,22 @@ export function ProactiveInbox({ className }: { className?: string }) {
         )}
       </div>
       <ul className="flex flex-col gap-2">
-        {visible.map((m) => (
+        {shown.map((m) => (
           <Card key={m.id} m={m} local={local[m.id]} highlight={m.id === highlightId} onSpeak={onSpeak} onAct={onAct} />
         ))}
       </ul>
+      {(folded > 0 || (showAll && visible.length > 1)) && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          aria-expanded={expanded}
+          className="hd-ur-lh mt-2 inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm font-semibold text-brand-700 shadow-sm ring-1 ring-slate-200 active:bg-slate-50"
+        >
+          {folded > 0
+            ? (lang === 'ur' ? `${folded} مزید پیغام دیکھیں` : `Show ${folded} more`)
+            : (lang === 'ur' ? 'کم دکھائیں' : 'Show less')}
+        </button>
+      )}
     </section>
   )
 }

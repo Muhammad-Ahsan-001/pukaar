@@ -92,6 +92,17 @@ function pendingAnswer(text: string, pending: string | null, nowMs: number): Int
   }
 }
 
+/**
+ * "I can't talk" in a safety / SOS conversation. Such a message answers "Kya aap mehfooz tareeqay se baat kar sakte
+ * hain?" with no, whatever was asked last: "nahi, main baat nahi kar sakti" after "Kya kisi ke paas hathiyar hai?" must
+ * not become weapon = no (live QA 2026-12-04: police saw "Weapon: no" and safe_to_talk stayed "yes").
+ */
+const CANT_TALK_RE = /\b(baat|bat)\s*(nahi|nahin|nai)\s*(kar|kr)\s*(sakti|sakta|sakte|skti|skta)\b|\b(bol|bool)\s*(nahi|nahin|nai)\s*(sakti|sakta|sakte|skti|skta)\b|\b(can'?t|cannot|can\s+not)\s+(talk|speak)\b|\bnot\s+safe\s+to\s+(talk|speak)\b|بات\s*نہیں\s*کر\s*سک|بول\s*نہیں\s*سک/i
+
+export function saysCantTalk(text: string): boolean {
+  return CANT_TALK_RE.test(String(text ?? ''))
+}
+
 /** Instant intake: keywords + rule triage + the pending answer. No AI, < 5 ms. */
 export function ruleIntake(text: string, state: ConversationState, nowMs: number, voice: boolean): IntakeResult {
   const kw = (() => {
@@ -122,8 +133,13 @@ export function ruleIntake(text: string, state: ConversationState, nowMs: number
     }
   }
   const slots: IntakeSlot[] = []
-  const pend = pendingAnswer(text, state.pending, nowMs)
+  const cantTalk = saysCantTalk(text) && (category === 'safety' || category === 'sos' || state.pending === 'safe_to_talk')
+  let pend = pendingAnswer(text, state.pending, nowMs)
+  if (cantTalk && pend && pend.key !== 'safe_to_talk') pend = null
   if (pend) slots.push(pend)
+  if (cantTalk && !slots.some((x) => x.key === 'safe_to_talk')) {
+    slots.push({ key: 'safe_to_talk', value: 'no', unit: null, confidence: 1, origin: 'rule' })
+  }
   for (const s of rules.slots) {
     if (slots.some((x) => x.key === s.key)) continue
     slots.push({ key: s.key, value: s.value, value_ur: s.value_ur ?? null, value_num: s.value_num ?? null, unit: s.unit ?? ATTRIBUTE_KEYS[s.key]?.unit ?? null, confidence: s.confidence, origin: 'rule' })
@@ -132,6 +148,8 @@ export function ruleIntake(text: string, state: ConversationState, nowMs: number
   // (not for module requests / food: "O+ chahiye, goli lagi hai" is a blood request, not a crime with a weapon)
   const kwAttrsApply = !(category === 'blood' || category === 'medicine' || category === 'food')
   for (const [k, v] of Object.entries(kwAttrsApply ? kw?.attrs ?? {} : {})) {
+    // "woh bol nahi sakta, behosh hai" in a health report is about the patient, not the caller: no silent mode
+    if (k === 'safe_to_talk' && !(category === 'safety' || category === 'sos')) continue
     if (!slots.some((x) => x.key === k) && ATTRIBUTE_KEYS[k]) slots.push({ key: k, value: v, unit: ATTRIBUTE_KEYS[k]?.unit ?? null, confidence: 0.8, origin: 'rule' })
   }
   let urgency: Urgency | null = rules.urgency
@@ -340,9 +358,12 @@ export async function runIntake(i: IntakeInput, rules?: IntakeResult): Promise<I
   }
   out.urgency = base.urgency ? maxUrgency(base.urgency, ai.urgency) : ai.urgency
   const slots = [...base.slots]
+  // "nahi, main baat nahi kar sakti": the "nahi" belongs to talking, not to the question asked last
+  const cantTalkRule = base.slots.some((x) => x.key === 'safe_to_talk' && x.value === 'no' && x.origin === 'rule' && x.confidence >= 1)
   for (const s of ai.slots) {
     const key = normalizeAttributeKey(s.key)
     if (!key || key === 'location' || slots.some((x) => x.key === key)) continue
+    if (cantTalkRule && key === i.state.pending && key !== 'safe_to_talk') continue
     if (s.value.trim().toLowerCase() === UNKNOWN_VALUE && key !== i.state.pending) continue // don't invent unknowns
     const v = normalizeSlotValue(key, s.value, i.nowMs)
     if (!v) continue

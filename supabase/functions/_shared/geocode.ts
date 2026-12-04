@@ -5,6 +5,8 @@
 // reverseGeocode(): short label ("I-8 Markaz, Islamabad") for the Hamdard location card, cached per ~100 m cell.
 // Results are cached in memory (per worker) and in public.geocode_cache (W4 migration; a missing table is ignored).
 import { ISLAMABAD } from './config.ts'
+// Photon fallback (places.ts imports this module too: the cycle is safe, neither side uses the other at load time)
+import { photonSearch } from './hamdard/places.ts'
 import { adminClient } from './supabase.ts'
 
 export interface GeoPoint { lat: number; lng: number }
@@ -252,11 +254,23 @@ export async function geocodeCandidates(query: string, o: GeocodeOptions = {}): 
       memSet(key, cached)
       return { best: named(cached), candidates: [named(cached)] }
     }
-    let list = await nominatimSearch(q, opts)
-    if (!list.length && norm.query && norm.query !== raw) list = await nominatimSearch(withCityDefault(stripFiller(raw)), opts)
+    // Nominatim is often unreachable from the Edge runtime (live QA 2026-12-04: geocode_cache stayed empty): a network
+    // error / timeout skips the second Nominatim try, and Photon (OpenStreetMap data, no Google) is the last source
+    let nominatimDown = false
+    const down = (e: unknown): GeocodeResult[] => {
+      nominatimDown = true
+      console.warn('[geocode] nominatim failed', e instanceof Error ? e.message : e)
+      return []
+    }
+    let list = await nominatimSearch(q, opts).catch(down)
+    if (!list.length && !nominatimDown && norm.query && norm.query !== raw) list = await nominatimSearch(withCityDefault(stripFiller(raw)), opts).catch(down)
     if (!list.length && norm.fallback) {
       const fb: GeocodeResult = { ...norm.fallback, source: 'cache', query: q }
       list = [fb]
+    }
+    if (!list.length) {
+      const ph = await photonSearch(q, { bias: bias ?? ISLAMABAD_CENTRE, bounded: !bias, timeoutMs: 2500 })
+      list = ph.map((r) => ({ ...r, source: 'nominatim' as const, query: q }))
     }
     if (norm.alias && list[0]) list = [named(list[0]), ...list.slice(1)]
     const hit = list[0] ?? null

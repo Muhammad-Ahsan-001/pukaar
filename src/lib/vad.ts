@@ -81,6 +81,9 @@ export class VadMeter {
   }
 
   sample(): void {
+    // a suspended / closed AudioContext (no user gesture yet: Guardian re-opened after a reload, a backgrounded iOS tab)
+    // reads silence: those frames are not counted, so the gate fails open instead of dropping every clip as "quiet"
+    if (this.analyser.context.state !== 'running') return
     try {
       this.analyser.getFloatTimeDomainData(this.time)
       this.analyser.getFloatFrequencyData(this.freq)

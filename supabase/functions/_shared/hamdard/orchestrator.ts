@@ -343,7 +343,11 @@ async function runEngineTurn(e: Engine, o: TurnOptions): Promise<TurnResult> {
     if (pendingKey && !isKnown(s, pendingKey) && !intake.slots.length) {
       applySlots(e, [{ key: pendingKey, value: text.slice(0, 60), confidence: 0.4 }], src, { overwriteKeys: [pendingKey] })
     }
-    if (intake.safe_to_talk === 'no') s.silent = true
+    if (intake.safe_to_talk === 'no') {
+      s.silent = true
+      // an earlier "haan" must not stay on the responder's card once the user says they cannot talk
+      if (s.slots.safe_to_talk?.value !== 'no') applySlots(e, [{ key: 'safe_to_talk', value: 'no', confidence: 1 }], src, { overwriteKeys: ['safe_to_talk'] })
+    }
     if (s.pending === CATEGORY_PENDING && s.category) s.pending = null
 
     // ---- 4. a spoken place: geocode (critical: the dispatched report moves to it at once)
@@ -532,6 +536,13 @@ async function runEngineTurn(e: Engine, o: TurnOptions): Promise<TurnResult> {
     case 'done':
     default: {
       s.pending = null
+      // a calm report that was routed (food to NGOs, a pothole) is "dispatched" too, but it never gets the emergency
+      // wording ("Mehfooz rahein") or the call buttons (live QA 2026-12-04: photo-only food follow-up said both)
+      const calmRouted = s.dispatched && !s.sos_session_id && (s.category === 'food' || !isCritical({ ...s, dispatched: false }))
+      if (calmRouted) {
+        s.stage = o.followup ? 'done' : 'dispatched'
+        return { reply: join(lead, SAY.thanksInfo), quickReplies: [], clientActions }
+      }
       if (s.dispatched || isCritical(s)) {
         s.stage = 'dispatched'
         // a spoken place moved the dispatched report to a best guess: the card refines it now (once)

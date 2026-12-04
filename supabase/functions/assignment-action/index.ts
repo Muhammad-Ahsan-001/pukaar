@@ -4,6 +4,8 @@
 //   decline                   declined_at + decline_reason, then escalates to the next unit at once
 //   add_info                  a responder fact -> report_attributes (source 'responder', "New info")
 //   tick                      escalate every overdue assignment (any signed-in user; dashboards every 20 s)
+//   escalate                  command / admin: escalate one unacknowledged unit now (Command Advisor fallback when the
+//                             SQL command_escalate finds no unit; judge sessions get a temporary backup unit)
 // Who: the org owner, command or admin (service role for scripts). Every state change tells the cluster's reporters
 // (status_change + data.action_card) so Hamdard can say it aloud; claim / resolve also tell the other alerted orgs.
 import { actionCardsFor, escalateAssignment, escalateOverdue, overdueRowFor } from '../_shared/agents/dispatch.ts'
@@ -16,7 +18,7 @@ import { trace } from '../_shared/trace.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 type Workflow = 'claim' | 'start' | 'resolve'
-type Action = Workflow | 'ack' | 'decline' | 'add_info' | 'tick'
+type Action = Workflow | 'ack' | 'decline' | 'add_info' | 'tick' | 'escalate'
 const DECLINE_REASONS = ['busy', 'too_far', 'no_capability', 'duplicate', 'other'] as const
 
 function reporterMessage(action: Workflow, org: string, title_en: string, title_ur: string): BilingualMessage {
@@ -129,8 +131,8 @@ serve(async (req) => {
 
   const assignmentId = typeof body?.assignment_id === 'string' ? body.assignment_id.trim() : ''
   if (!UUID.test(assignmentId)) throw new HttpError(400, 'assignment_id must be a uuid', 'bad_request')
-  if (!['claim', 'start', 'resolve', 'ack', 'decline', 'add_info'].includes(action)) {
-    throw new HttpError(400, "action must be 'claim', 'start', 'resolve', 'ack', 'decline', 'add_info' or 'tick'", 'bad_request')
+  if (!['claim', 'start', 'resolve', 'ack', 'decline', 'add_info', 'escalate'].includes(action)) {
+    throw new HttpError(400, "action must be 'claim', 'start', 'resolve', 'ack', 'decline', 'add_info', 'escalate' or 'tick'", 'bad_request')
   }
   const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 1000) : ''
 
@@ -150,6 +152,28 @@ serve(async (req) => {
   const cat = categoryLabel(cl?.category)
   const titleEn = cl?.title_en ?? cat.en
   const titleUr = cl?.title_ur ?? cat.ur
+
+  if (action === 'escalate') {
+    // Command Advisor "Escalate to next unit" when command_escalate (SQL) found no unit: the TS escalation also places a
+    // temporary backup unit for judge sessions (one demo unit per type in Islamabad mode). Command / admin only.
+    if (user && role !== 'admin' && role !== 'command') throw new HttpError(403, 'Command Centre or admin only', 'forbidden')
+    const out = { ...result, ok: false, code: '' as string, to_org_name: null as string | null, level: null as number | null }
+    if (a.status === 'resolved' || cl?.status === 'resolved') return json({ ...out, code: 'resolved' })
+    if ((a as { escalated_at?: string | null }).escalated_at) return json({ ...out, code: 'already_escalated' })
+    const { data: sibs } = await admin.from('assignments').select('id, status, acknowledged_at, organizations(org_type)').eq('cluster_id', a.cluster_id)
+    const taken = ((sibs ?? []) as unknown as { id: string; status: string; acknowledged_at: string | null; organizations: { org_type: string } | null }[])
+      .some((x) => (x.id === a.id || x.organizations?.org_type === a.organizations?.org_type)
+        && (x.acknowledged_at || ['claimed', 'in_progress', 'resolved'].includes(x.status)))
+    if (taken) return json({ ...out, code: 'already_acknowledged' })
+    const row = await overdueRowFor(a.id)
+    const esc = row ? await escalateAssignment(row, 'command') : null
+    if (!esc) return json({ ...out, code: 'already_escalated' })
+    result.escalated.push(esc)
+    return json({
+      ...out, escalated: result.escalated, ok: Boolean(esc.to_org_id), code: esc.to_org_id ? 'escalated' : 'no_unit',
+      to_org_name: esc.to_org_name ?? null, level: esc.level,
+    })
+  }
 
   if (action === 'decline') {
     const reason = DECLINE_REASONS.find((r) => r === body?.reason) ?? 'other'
@@ -221,6 +245,22 @@ serve(async (req) => {
         data: { action: action === 'ack' ? 'acknowledged' : action, assignment_id: a.id, org_name: orgName, status: r.cluster_status ?? cl?.status ?? '', path: `/pin/${clusterId}`, ...extra },
       }),
     ]
+    if (workflow === 'resolve' && (r.cluster_status ?? '') === 'resolved') {
+      // a Care Coordinator O- standby the hospital never confirmed is moot once the incident is closed: drop it from the
+      // hospital queue (stale "standby suggested, waiting to confirm" rows otherwise pile up). Confirmed ones stay.
+      tasks.push((async () => {
+        const { data: dropped, error } = await admin.from('blood_requests')
+          .update({ status: 'cancelled', held_reason: 'incident_resolved' })
+          .eq('related_cluster_id', clusterId).eq('source', 'care_coordinator').eq('status', 'held').select('id')
+        if (error) return console.warn('[assignment-action] standby cleanup failed', error.message)
+        for (const b of (dropped ?? []) as { id: string }[]) {
+          trace({
+            agent: 'care_coordinator', step: 'standby_cancelled', cluster_id: clusterId, blood_request_id: b.id, public: false,
+            output_summary: 'Unconfirmed O- standby withdrawn: the incident was resolved', status: 'skipped',
+          })
+        }
+      })())
+    }
     if (workflow === 'claim' || workflow === 'resolve') {
       // tell the other alerted organisations so they do not send a second team / know it is closed
       tasks.push((async () => {

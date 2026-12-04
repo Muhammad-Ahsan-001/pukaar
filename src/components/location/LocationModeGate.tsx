@@ -100,7 +100,8 @@ export function LocationModeGate() {
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div aria-hidden className="absolute inset-0 bg-ink/40" />
-      <div className="relative z-10 w-full max-w-md rounded-t-3xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
+      {/* small phones / large font: the far modal in Urdu is ~500 px tall, so let it scroll instead of hiding the buttons */}
+      <div className="relative z-10 max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
         {step === 'explain' && (
           <>
             <Hero icon={MapPin} />

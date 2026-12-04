@@ -72,12 +72,14 @@ type AiDegraded = 'quota' | 'timeout' | 'error'
 
 const TRANSCRIBE_TIMEOUT_MS = 15_000
 const CLASSIFY_TIMEOUT_MS = 6_000
-const VISION_TIMEOUT_MS = 9_000
+// photo on the report path: the fast model (classifyPhoto fast, ~2-3 s); a miss is retried in the background with
+// the full vision model (enrichReport 1b), so the pin stays < 5 s (QA 2026-12-04: vision model took 6.7 s on the edge)
+const VISION_TIMEOUT_MS = 4_500
 // overall wall-clock caps on the report path (withFallback may try a second model after the first times out; that
 // second try belongs to the background, not to the pin). enrichReport() retries whatever missed its cap.
 const TRANSCRIBE_DEADLINE_MS = 20_000
 const CLASSIFY_DEADLINE_MS = 6_500
-const VISION_DEADLINE_MS = 10_000
+const VISION_DEADLINE_MS = 5_000
 const ATTACH_RADIUS_M = 150
 const ATTACH_HOURS = 6
 const MERGE_SIMILARITY = 0.85
@@ -691,7 +693,7 @@ export async function createReport(i: CreateReportInput): Promise<ProcessReportR
   const visionP: Promise<{ p: PhotoClass; model: string; ms: number } | null> = media.images.length
     ? (() => {
       const tv = Date.now()
-      return deadline(classifyPhoto(media.images.map((m) => ({ url: m.url })), { text: allWords || undefined, categoryHint: hintCategory ?? undefined }, { timeoutMs: VISION_TIMEOUT_MS })
+      return deadline(classifyPhoto(media.images.map((m) => ({ url: m.url })), { text: allWords || undefined, categoryHint: hintCategory ?? undefined }, { timeoutMs: VISION_TIMEOUT_MS, fast: true })
         .then((r) => ({ p: r.value, model: r.meta.model, ms: Date.now() - tv })).catch((e) => {
           degraded = worse(degraded, degradedOf(e))
           console.error('[pipeline] classifyPhoto failed', errMsg(e))

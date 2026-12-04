@@ -58,7 +58,7 @@ export function TranscriptBubbles({ turns, autoScroll = true, className }: {
         }
         const mine = turn.role === 'user'
         return (
-          <li key={turn.id} className={clsx('hd-pop flex items-start gap-2', mine ? 'justify-end' : 'justify-start')}>
+          <li key={turn.id} data-turn={turn.role} className={clsx('hd-pop flex items-start gap-2', mine ? 'justify-end' : 'justify-start')}>
             {!mine && <HamdardAvatar />}
             <div
               className={clsx(

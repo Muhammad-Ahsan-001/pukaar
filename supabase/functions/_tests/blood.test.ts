@@ -1,5 +1,5 @@
 // Qatra safety rules (docs/CONTRACT-PUKAAR.md §8.1, §11 W8): all 64 donor/recipient pairs against the spec table,
-// 89 vs 90 days eligibility, fraud flags, dedupe, request parsing (code part). Run: deno test supabase/functions/_tests
+// 89 vs 90 days eligibility, fraud flags, dedupe, request parsing (code part). Run: deno test --allow-env supabase/functions/_tests
 import assert from 'node:assert/strict'
 import {
   BLOOD_GROUPS,

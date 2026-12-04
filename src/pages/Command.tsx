@@ -26,7 +26,10 @@ import { useMediaQuery, useNow } from '../components/dashboard/utils'
 import { AppHeader } from '../components/layout/AppHeader'
 import { WhyThisButton } from '../components/trace'
 import { CategoryIcon, EmptyState, Spinner } from '../components/ui'
-import { assignmentAction, commandEscalate, commandOverview, type CommandOverview } from '../lib/api/dashboard'
+import { callFunction } from '../lib/api'
+import {
+  assignmentAction, commandEscalate, type CommandEscalateResult, commandOverview, type CommandOverview,
+} from '../lib/api/dashboard'
 import { CATEGORY_META, URGENCY_META } from '../lib/categories'
 import { useI18n } from '../lib/i18n'
 import { fmtPk, fmtPkTime, pkDateKey } from '../lib/time'
@@ -37,6 +40,8 @@ const OVERVIEW_MS = 30_000
 const DONE_KEEP_MS = 3 * 60_000
 /** an escalated unit with no follow-up unit after this long means the timer found no next unit */
 const NO_UNIT_GRACE_MS = 8_000
+/** Advisor cards only for alerts younger than this (= ESCALATION_MAX_AGE_S on the server). */
+const ADVISOR_MAX_AGE_MS = 3 * 3600_000
 
 const LRI = String.fromCharCode(0x2066)
 const PDI = String.fromCharCode(0x2069)
@@ -183,8 +188,10 @@ export default function Command() {
         takenTypes.set(a.cluster_id, s)
       }
     }
+    // older than the server's escalation window (3 h): stale rows nobody will act on (they buried the live demo alert)
     return items.filter((a) => waiting(a) && !a.escalated_at
       && now - ts(a.alerted_at) >= ADVISOR_UNACKED_S * 1000
+      && now - ts(a.alerted_at) <= ADVISOR_MAX_AGE_MS
       && !takenTypes.get(a.cluster_id)?.has(a.org_type))
   }, [items, now])
   const candidateKey = candidates.map((c) => c.assignment_id).sort().join(',')
@@ -236,8 +243,9 @@ export default function Command() {
     const list = Object.entries(shown)
       .map(([id, v]) => ({ a: byId.get(id), doneAt: v.doneAt }))
       .filter((x): x is { a: DashAssignment; doneAt: number | null } => Boolean(x.a))
+    // open cards newest first: the alert that just went silent is the one to act on
     list.sort((x, y) => Number(x.doneAt != null) - Number(y.doneAt != null)
-      || (x.doneAt == null ? ts(x.a.alerted_at) - ts(y.a.alerted_at) : (y.doneAt ?? 0) - (x.doneAt ?? 0)))
+      || (x.doneAt == null ? ts(y.a.alerted_at) - ts(x.a.alerted_at) : (y.doneAt ?? 0) - (x.doneAt ?? 0)))
     return list
   }, [shown, byId])
 
@@ -246,7 +254,14 @@ export default function Command() {
     setBusy((b) => new Set(b).add(id))
     let outcome: Outcome
     try {
-      const r = await commandEscalate(id)
+      let r = await commandEscalate(id)
+      if (!r.ok && r.code === 'no_unit') {
+        // Islamabad mode has one demo unit per type, so the SQL finds nobody: the server-side escalation (assignment-action
+        // `escalate`) places a temporary backup unit of the same type for judge sessions. Not deployed / failed -> no_unit.
+        try {
+          r = { ...r, ...await callFunction<Partial<CommandEscalateResult>>('assignment-action', { action: 'escalate', assignment_id: id }) }
+        } catch { /* keep the SQL answer */ }
+      }
       outcome = r.ok
         ? { kind: 'escalated', toName: r.to_org_name ?? null, level: r.level ?? null }
         : r.code === 'already_escalated' ? { kind: 'auto', toName: r.to_org_name ?? null, level: r.level ?? null }

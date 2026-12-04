@@ -360,9 +360,10 @@ export function DashboardBody({ orgs, pendingOrgs, seesAll, onUnknownOrg }: {
 
   const alarm = useMemo(() => {
     const list = alarmQ.map((c) => byCluster.get(c)).filter((a): a is DashAssignment => Boolean(a && waitingAck(a)))
+    // newest first within the same tier: an alert that just arrived must not hide behind an older one still ringing
     list.sort((a, b) => Number(isSos(b)) - Number(isSos(a))
       || (URGENCY_META[b.urgency]?.rank ?? 1) - (URGENCY_META[a.urgency]?.rank ?? 1)
-      || ts(a.alerted_at) - ts(b.alerted_at))
+      || ts(b.alerted_at) - ts(a.alerted_at))
     return { top: list[0] ?? null, more: Math.max(0, list.length - 1) }
   }, [alarmQ, byCluster])
 

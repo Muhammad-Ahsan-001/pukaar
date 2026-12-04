@@ -8,7 +8,7 @@
 // Also the shared helpers the qatra Edge Function uses (row -> view, batches, handler pushes, action cards).
 // SAFETY: compatibility, eligibility and fraud flags are code (./blood.ts + SQL mirrors), never AI.
 import { transcribe } from './ai.ts'
-import { compatibleDonorGroups, dedupeHash, DONOR_BATCH_SIZE, fraudFlags, HOLD_FLAGS, isBloodGroup, shouldHold } from './blood.ts'
+import { canDonate, compatibleDonorGroups, dedupeHash, DONOR_BATCH_SIZE, fraudFlags, HOLD_FLAGS, isBloodGroup, isEligible, shouldHold } from './blood.ts'
 import { knownHospitalIn, neededByIso, normHospitalName, parseBloodRequest, parsePhone, type ParsedBlood } from './bloodParse.ts'
 import { DEMO_BROADCAST, ISLAMABAD } from './config.ts'
 import type {
@@ -20,7 +20,7 @@ import { HttpError } from './http.ts'
 import { notifyUsers, type BilingualMessage } from './notify.ts'
 import { maskPhone, normalizePkPhone } from './phone.ts'
 import { adminClient } from './supabase.ts'
-import { stripPhones, trace } from './trace.ts'
+import { stripPhones, trace, type TraceInput } from './trace.ts'
 
 // ---------------------------------------------------------------- constants
 
@@ -203,7 +203,7 @@ export async function loadRow(id: string): Promise<RequestRow | null> {
 
 export async function loadResponses(requestId: string): Promise<ResponseRow[]> {
   const { data, error } = await adminClient().from('blood_donor_responses').select(RESP_COLS).eq('request_id', requestId)
-    .order('notified_at', { ascending: true })
+    .order('notified_at', { ascending: true }).order('id', { ascending: true }) // stable 'Donor O- #n' labels
   if (error) {
     console.warn('[qatra] responses lookup failed', error.message)
     return []
@@ -329,8 +329,15 @@ export async function notifyNextBatch(row: RequestRow, o: { reason: string }): P
     trace({ agent, step, blood_request_id: row.id, cluster_id: row.related_cluster_id, status: 'error', output_summary: error.message, latency_ms: Date.now() - t0 })
     return { notified: 0, batch: null, groups: [] }
   }
-  const donors = (data ?? []) as { donor_user_id: string; donor_group: BloodGroup; donor_distance_m: number | null; batch_no: number; donor_is_demo: boolean }[]
+  const donors = (data ?? []) as DonorPick[]
   const compat = groupsLabel(row.blood_group)
+  // judge sessions: phones active in the last few hours are asked too (see demoActiveDonors)
+  let activeExtra = 0
+  if (row.is_demo && donors.length) {
+    const extra = await demoActiveDonors(row, donors[0].batch_no, new Set(donors.map((d) => d.donor_user_id)))
+    activeExtra = extra.length
+    donors.push(...extra)
+  }
   if (!donors.length) {
     trace({
       agent, step, blood_request_id: row.id, cluster_id: row.related_cluster_id, status: 'skipped', public: true,
@@ -353,11 +360,77 @@ export async function notifyNextBatch(row: RequestRow, o: { reason: string }): P
     agent, step, blood_request_id: row.id, cluster_id: row.related_cluster_id, public: true,
     input_summary: `${row.blood_group} x${row.units} at ${hospitalOf(row)}; can receive from ${compat}`,
     output_summary: `Batch ${batch}: ${donors.length} donor${donors.length === 1 ? '' : 's'} asked (${groups.join(', ')})${nearest != null ? `, nearest ${kmLabel(nearest)}` : ''}`,
-    reason: `${o.reason} Nearest first; only compatible groups and donors whose last donation was 90+ days ago (code, not AI).`,
+    reason: `${o.reason} Nearest first${activeExtra ? `, plus ${activeExtra} recently active demo donor${activeExtra === 1 ? '' : 's'}` : ''}; only compatible groups and donors whose last donation was 90+ days ago (code, not AI).`,
     latency_ms: Date.now() - t0,
-    data: { batch, donors: donors.map((d) => ({ group: d.donor_group, distance_m: d.donor_distance_m == null ? null : Math.round(d.donor_distance_m), demo: d.donor_is_demo })) },
+    data: { batch, active_extra: activeExtra, donors: donors.map((d) => ({ group: d.donor_group, distance_m: d.donor_distance_m == null ? null : Math.round(d.donor_distance_m), demo: d.donor_is_demo })) },
   })
   return { notified: donors.length, batch, groups }
+}
+
+interface DonorPick { donor_user_id: string; donor_group: BloodGroup; donor_distance_m: number | null; batch_no: number; donor_is_demo: boolean }
+
+/** A demo donor row counts as "active" when touched this recently (every Quick Access login and donor-card save). */
+const DEMO_ACTIVE_WINDOW_MS = 6 * 3600_000
+/** At most this many active demo donors are added to a batch. */
+const DEMO_ACTIVE_MAX = 3
+
+/**
+ * Judge sessions only (row.is_demo): every Quick Access citizen is an O- demo donor at the same default point, and the
+ * SQL batch breaks that distance tie by the OLDEST account, so the phone a judge is holding may never be asked. Demo
+ * donors whose row was touched in the last DEMO_ACTIVE_WINDOW_MS (Quick Access login / donor card saved) are therefore
+ * added to the batch (most recent first, at most DEMO_ACTIVE_MAX). The same rules as the SQL batch, in code: available,
+ * compatible group (canDonate), 90-day eligibility (isEligible), not the requester, not already asked, not on the way
+ * for another open request. Never throws.
+ */
+async function demoActiveDonors(row: RequestRow, batch: number, already: Set<string>): Promise<DonorPick[]> {
+  try {
+    const admin = adminClient()
+    const since = new Date(Date.now() - DEMO_ACTIVE_WINDOW_MS).toISOString()
+    const { data, error } = await admin.from('blood_donors').select('user_id, blood_group, last_donation_at, location')
+      .eq('is_demo', true).eq('available', true).in('blood_group', compatibleDonorGroups(row.blood_group))
+      .gte('updated_at', since).neq('user_id', row.requester_id)
+      .order('updated_at', { ascending: false }).limit(12)
+    if (error) {
+      console.warn('[qatra] active demo donors lookup failed', error.message)
+      return []
+    }
+    let cands = ((data ?? []) as { user_id: string; blood_group: string; last_donation_at: string | null; location: unknown }[])
+      .filter((d) => !already.has(d.user_id) && isBloodGroup(d.blood_group) && canDonate(d.blood_group, row.blood_group) &&
+        isEligible(d.last_donation_at).eligible)
+    if (!cands.length) return []
+    const ids = cands.map((d) => d.user_id)
+    const [{ data: asked }, { data: busy }] = await Promise.all([
+      admin.from('blood_donor_responses').select('donor_id').eq('request_id', row.id).in('donor_id', ids),
+      admin.from('blood_donor_responses').select('donor_id, request_id').in('donor_id', ids)
+        .in('status', ['accepted', 'en_route', 'arrived']).neq('request_id', row.id),
+    ])
+    const skip = new Set(((asked ?? []) as { donor_id: string }[]).map((a) => a.donor_id))
+    const busyRows = (busy ?? []) as { donor_id: string; request_id: string }[]
+    if (busyRows.length) {
+      const { data: open } = await admin.from('blood_requests').select('id')
+        .in('id', [...new Set(busyRows.map((b) => b.request_id))]).in('status', [...OPEN_STATUSES])
+      const openIds = new Set(((open ?? []) as { id: string }[]).map((x) => x.id))
+      for (const b of busyRows) if (openIds.has(b.request_id)) skip.add(b.donor_id)
+    }
+    cands = cands.filter((d) => !skip.has(d.user_id)).slice(0, DEMO_ACTIVE_MAX)
+    if (!cands.length) return []
+    const { data: ins, error: insErr } = await admin.from('blood_donor_responses')
+      .upsert(cands.map((d) => ({ request_id: row.id, donor_id: d.user_id, batch })), { onConflict: 'request_id,donor_id', ignoreDuplicates: true })
+      .select('donor_id')
+    if (insErr) {
+      console.warn('[qatra] active demo donors insert failed', insErr.message)
+      return []
+    }
+    const added = new Set(((ins ?? []) as { donor_id: string }[]).map((x) => x.donor_id))
+    const dest = rowPoint(row)
+    return cands.filter((d) => added.has(d.user_id)).map((d) => {
+      const p = parsePoint(d.location)
+      return { donor_user_id: d.user_id, donor_group: d.blood_group as BloodGroup, donor_distance_m: p && dest ? distanceM(p, dest) : null, batch_no: batch, donor_is_demo: true }
+    })
+  } catch (e) {
+    console.warn('[qatra] active demo donors failed', errMsg(e))
+    return []
+  }
 }
 
 /** Action cards for a request (Hamdard / process results): hospital informed + donors on standby. */
@@ -732,8 +805,10 @@ export async function createBloodRequest(userId: string, input: QatraCreateInput
   const clientAiFields = Array.isArray(aiFieldsRaw)
     ? aiFieldsRaw.filter((f): f is string => typeof f === 'string').slice(0, 8)
     : []
+  // the parse step is traced once the row exists, so it carries blood_request_id ("Why this?" on the request)
+  let parseTrace: TraceInput | null = null
   if (!parsed && rawText && (source === 'whatsapp_forward' || source === 'voice')) {
-    trace({
+    parseTrace = {
       agent: 'qatra', step: 'parse', public: true, cluster_id: relatedCluster, conversation_id: conversationId,
       input_summary: `${source === 'voice' ? 'voice note' : 'WhatsApp forward'}: ${rawText.slice(0, 160)}`,
       output_summary: `group ${bloodGroup}, ${units} unit(s), ${hospitalName ?? 'no hospital'}`,
@@ -741,12 +816,12 @@ export async function createBloodRequest(userId: string, input: QatraCreateInput
         ? `AI-assessed fields (${clientAiFields.join(', ')}) checked and confirmed by the requester.`
         : 'Fields read by code and confirmed by the requester.',
       data: { ai_fields: clientAiFields, point_source: pointSource },
-    })
+    }
   }
   if (clientAiFields.length) baseRow.ai_parsed = true
 
   if (parsed) {
-    trace({
+    parseTrace = {
       agent: 'qatra', step: 'parse', public: true, latency_ms: parsed.ms, model: parsed.model ?? sttModel,
       cluster_id: relatedCluster, conversation_id: conversationId,
       status: parsed.ai_status === 'quota' || parsed.ai_status === 'failed' ? 'fallback' : 'ok',
@@ -756,7 +831,7 @@ export async function createBloodRequest(userId: string, input: QatraCreateInput
         ? `AI-assessed fields: ${parsed.ai_fields.join(', ')}; the rest read by code.`
         : 'All fields read by code (no AI needed).',
       data: { ai_fields: parsed.ai_fields, ai_status: parsed.ai_status, point_source: pointSource },
-    })
+    }
   }
 
   // ---- merge into the first request
@@ -774,6 +849,7 @@ export async function createBloodRequest(userId: string, input: QatraCreateInput
       }
       throw new HttpError(500, `Could not save the request: ${error.message}`, 'internal')
     }
+    if (parseTrace) trace({ ...parseTrace, blood_request_id: (ins as unknown as RequestRow).id })
     const { data: n } = await admin.rpc('qatra_bump_duplicate', { p_original: original.id, p_flags: [...new Set([...flags, 'duplicate_forward'])] })
     const fresh = (await loadRow(original.id)) ?? original
     trace({
@@ -813,6 +889,7 @@ export async function createBloodRequest(userId: string, input: QatraCreateInput
     throw new HttpError(500, `Could not save the request: ${error.message}`, 'internal')
   }
   let row = ins as unknown as RequestRow
+  if (parseTrace) trace({ ...parseTrace, blood_request_id: row.id, cluster_id: row.related_cluster_id })
 
   if (flags.length) {
     trace({

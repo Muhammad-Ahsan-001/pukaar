@@ -5,10 +5,10 @@
 // Errors: quota -> 503 ai_quota (friendly message); anything else -> 503 realtime_unavailable (client falls back to turn).
 import { AiError } from '../_shared/aiCore.ts'
 import { DEFAULT_HAMDARD_VOICE, HAMDARD_VOICES, type HamdardVoice, type RealtimeSessionRequest, type RealtimeSessionResponse } from '../_shared/contract.ts'
-import { reverseGeocode } from '../_shared/geocode.ts'
 import { corsHeaders, HttpError, readJson, serve } from '../_shared/http.ts'
 import { ensureConversation, profileFor, saveState } from '../_shared/hamdard/conversation.ts'
 import { cleanContext } from '../_shared/hamdard/orchestrator.ts'
+import { placeLabel } from '../_shared/hamdard/places.ts'
 import { buildInstructions, TRANSCRIBE_PROMPT } from '../_shared/hamdard/persona.ts'
 import { isPlaybookKey } from '../_shared/hamdard/slots.ts'
 import { REALTIME_TOOLS, TOOL_NAMES } from '../_shared/hamdard/tools.ts'
@@ -105,9 +105,10 @@ serve(async (req) => {
   })
 
   const point = ctx.lat != null && ctx.lng != null ? { lat: ctx.lat, lng: ctx.lng } : null
-  const place = point ? await withTimeout(reverseGeocode(point, { lang: 'en' }), 1500, null) : null
+  // known Islamabad points ("I-8 Markaz, Islamabad") answer instantly; else Nominatim ∥ Photon within 1.5 s
+  const place = point ? await withTimeout(placeLabel(point, { timeoutMs: 1400 }), 1500, null) : null
   const pointLabel = point
-    ? `${place?.label ?? `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`}${ctx.location_mode === 'islamabad' ? ' (demo location)' : ''}`
+    ? `${place ?? `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`}${ctx.location_mode === 'islamabad' ? ' (demo location)' : ''}`
     : null
 
   const session = {

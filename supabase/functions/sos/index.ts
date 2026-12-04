@@ -949,10 +949,17 @@ async function actionChunk(
   if (chErr) console.error('[sos] chunk upsert failed', chErr.message)
 
   // ---- window = last few chunks with speech; full transcript rebuilt from chunks (robust to out-of-order uploads)
-  const { data: rows } = await admin.from('sos_chunks').select('seq, transcript')
+  const { data: rows } = await admin.from('sos_chunks').select('seq, transcript, threat_level')
     .eq('session_id', id).order('seq', { ascending: true })
-  const spoken = ((rows ?? []) as { seq: number; transcript: string | null }[]).filter((r) => r.transcript?.trim())
-  const windowText = spoken.filter((r) => r.seq <= seq).slice(-WINDOW_CHUNKS).map((r) => r.transcript!.trim()).join('\n')
+  const all = (rows ?? []) as { seq: number; transcript: string | null; threat_level: string | null }[]
+  const spoken = all.filter((r) => r.transcript?.trim())
+  // words the user already cancelled must not re-open the window: a 'high' chunk on a session that is no longer
+  // 'high' (cancel_pending sets 'possible') closes the window at that chunk; only newer speech is checked
+  const cutoff = !s.alerted_at && asLevel(s.threat_level) !== 'high'
+    ? all.reduce((m, r) => (r.seq < seq && r.threat_level === 'high' && r.seq > m ? r.seq : m), -1)
+    : -1
+  const windowText = spoken.filter((r) => r.seq <= seq && r.seq > cutoff).slice(-WINDOW_CHUNKS)
+    .map((r) => r.transcript!.trim()).join('\n')
   const fullTranscript = capTail(spoken.map((r) => r.transcript!.trim()).join('\n'), MAX_TRANSCRIPT_CHARS)
 
   // ---- threat check. Already alerted: keyword pass only (evidence). Keyword 'high' on a monitoring session opens the
@@ -1035,6 +1042,8 @@ async function actionAlert(admin: SupabaseClient, userId: string, id: string, b:
   const pending = pendingOf(s)
   const manual = manualReason(asTrigger(s.trigger), text(b.reason, 200))
   const reason = pending ? { en: pending.reason_en, ur: pending.reason_ur } : manual
+  // Guardian's automatic alert also gets the live tracking link (the alerted screen's SMS button carries it); never throws
+  const tokP = ensureToken(admin, id, userId)
   let res: { session: SessionRow; routed: RoutedOrg[] }
   try {
     res = await escalate(admin, s, {
@@ -1050,7 +1059,12 @@ async function actionAlert(admin: SupabaseClient, userId: string, id: string, b:
     throw new HttpError(502, `Could not send the alert, retrying may help: ${errMsg(e)}`, 'escalation_failed')
   }
   s = res.session
-  return baseResponse(s, { routed: toResponseRouted(res.routed), reason_en: reason.en, reason_ur: reason.ur })
+  const tok = await tokP
+  return baseResponse(s, {
+    routed: toResponseRouted(res.routed), reason_en: reason.en, reason_ur: reason.ur,
+    track_url: tok?.url ?? null,
+    ...(tok ? { token: tok.token, expires_at: tok.expires_at } : {}),
+  })
 }
 
 async function actionCancelPending(admin: SupabaseClient, userId: string, id: string): Promise<SosResponse> {

@@ -83,6 +83,7 @@ export default function Login() {
     const go = (r: Role, knownOrgs?: typeof orgs) => {
       setPending(null)
       setBusy(null)
+      window.scrollTo(0, 0)
       // a new citizen account gets the voice onboarding (name + area) first; an organisation registers its org
       if (pending.target === 'signup') nav(r === 'ngo' || r === 'responder' ? '/org/register' : '/onboarding', { replace: true })
       else if (pending.target === 'from' && from) nav(from, { replace: true })
@@ -291,7 +292,8 @@ export default function Login() {
         </section>
 
         {/* 2. judges */}
-        <QuickAccessGrid variant="login" onDone={(h) => nav(h, { replace: true })} />
+        {/* SPA navigation keeps the window scroll: a tile tapped low on the page would open home scrolled down */}
+        <QuickAccessGrid variant="login" onDone={(h) => { window.scrollTo(0, 0); nav(h, { replace: true }) }} />
 
         {/* 3. responders & organisations */}
         <section className="rounded-3xl bg-card shadow-card ring-1 ring-line">

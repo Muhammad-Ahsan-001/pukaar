@@ -38,7 +38,7 @@ export interface DispatchOptions {
   locationMode?: LocationMode | null
 }
 
-export interface EscalationResult { cluster_id: string; from_org_id: string; to_org_id: string | null; level: number }
+export interface EscalationResult { cluster_id: string; from_org_id: string; to_org_id: string | null; to_org_name?: string | null; level: number }
 
 /** One responder candidate (find_responders_v2 row). */
 export interface Candidate {
@@ -1110,11 +1110,64 @@ async function overdueRows(nowIso: string): Promise<OverdueRow[]> {
   }
 }
 
+/** Temporary backup unit names (judge sessions only; see demoBackupUnit). */
+const BACKUP_NAME: Partial<Record<OrgType, string>> = {
+  rescue_1122: 'Rescue 1122 Station 2 (Demo)',
+  fire: 'Fire Station 2 (Demo)',
+  police: 'Police Patrol 2 (Demo)',
+  hospital: 'Hospital 2 (Demo)',
+  food_bank: 'Food Bank 2 (Demo)',
+  water: 'Water Team 2 (Demo)',
+  shelter: 'Shelter 2 (Demo)',
+  health_ngo: 'Health NGO 2 (Demo)',
+}
+const BACKUP_OFFSET_M = 2200
+
 /**
- * Escalate ONE assignment (timed out or declined): claim escalated_at atomically, alert the next unit, tell Command and
- * the reporters, trace. Returns null when someone else already escalated it. Never throws.
+ * Judge sessions only. Islamabad mode has ONE seeded demo unit per type and dispatch already alerts it, so "escalate to the
+ * next unit" always ended in no_unit (demo script step "Escalate to next unit -> done"). Place, or reuse, one temporary
+ * backup unit of the same type ~2 km from the incident through W2's upsert_demo_unit (24 h, owned by the same demo account,
+ * so the same Quick Access dashboard rings) and return it as the next candidate. Its categories are cleared so it never
+ * joins a first dispatch (only escalations use it). One backup per type per ~1 km cell; null when it is already on this
+ * incident or anything fails (the caller then reports no_unit as before). Never throws.
  */
-export async function escalateAssignment(row: OverdueRow, why: 'timeout' | 'declined', nowIso = new Date().toISOString()): Promise<EscalationResult | null> {
+async function demoBackupUnit(c: ClusterRow, orgType: OrgType | null, point: GeoPoint, assigned: Set<string>): Promise<Candidate | null> {
+  if (!c.is_demo || !orgType || !BACKUP_NAME[orgType]) return null
+  try {
+    const admin = adminClient()
+    const types: OrgType[] = ['rescue_1122', 'fire', 'police', 'hospital', 'food_bank', 'water', 'shelter', 'health_ngo']
+    const bearing = ((types.indexOf(orgType) * 47 + 35) % 360) * Math.PI / 180
+    const lat = point.lat + (BACKUP_OFFSET_M * Math.cos(bearing)) / 111_320
+    const lng = point.lng + (BACKUP_OFFSET_M * Math.sin(bearing)) / (111_320 * Math.max(0.2, Math.cos(point.lat * Math.PI / 180)))
+    const { data: id, error } = await admin.rpc('upsert_demo_unit', {
+      p_org_type: orgType, p_name: BACKUP_NAME[orgType], p_lat: lat, p_lng: lng, p_source: 'offset', p_osm_ref: null,
+      p_anchor_key: `backup:${orgType}:${point.lat.toFixed(2)}:${point.lng.toFixed(2)}`,
+    })
+    if (error || typeof id !== 'string') {
+      if (error) console.warn('[escalate] backup unit failed', error.code, error.message)
+      return null
+    }
+    if (assigned.has(id)) return null
+    const { data: o } = await admin.from('organizations').update({ categories: [] }).eq('id', id)
+      .select('id, name, org_type, owner_id, center, capabilities').maybeSingle()
+    const org = o as { id: string; name: string; org_type: OrgType; owner_id: string | null; center: unknown; capabilities: string[] | null } | null
+    if (!org?.owner_id) return null
+    const p = parsePoint(org.center)
+    return {
+      org_id: org.id, org_name: org.name, org_type: org.org_type, owner_id: org.owner_id,
+      distance_m: p ? distanceM(p, point) : BACKUP_OFFSET_M, capabilities: org.capabilities ?? [], is_demo: true, via_demo_broadcast: false,
+    }
+  } catch (e) {
+    console.warn('[escalate] backup unit threw', errMsg(e))
+    return null
+  }
+}
+
+/**
+ * Escalate ONE assignment (timed out, declined, or escalated by the Command Centre): claim escalated_at atomically, alert
+ * the next unit, tell Command and the reporters, trace. Returns null when someone else already escalated it. Never throws.
+ */
+export async function escalateAssignment(row: OverdueRow, why: 'timeout' | 'declined' | 'command', nowIso = new Date().toISOString()): Promise<EscalationResult | null> {
   const admin = adminClient()
   try {
     const { data: claimed, error: claimErr } = await admin.from('assignments').update({ escalated_at: nowIso })
@@ -1131,8 +1184,13 @@ export async function escalateAssignment(row: OverdueRow, why: 'timeout' | 'decl
     const fromOrg = (fromOrgRow ?? { name: 'Responder', org_type: null }) as { name: string; org_type: OrgType | null }
     const level = (row.escalation_level ?? 0) + 1
     const cat = categoryLabel(c.category)
-    const whyEn = why === 'declined' ? `${fromOrg.name} could not take it` : `${fromOrg.name} did not acknowledge in ${Math.round(ackTimeoutS(c.category, c.urgency))} s`
-    const whyUr = why === 'declined' ? `${fromOrg.name} نہیں آ سکتا` : `${fromOrg.name} نے ${Math.round(ackTimeoutS(c.category, c.urgency))} سیکنڈ میں جواب نہیں دیا`
+    const waitedS = Math.max(0, Math.round((Date.parse(nowIso) - Date.parse(row.alerted_at)) / 1000))
+    const whyEn = why === 'declined' ? `${fromOrg.name} could not take it`
+      : why === 'command' ? `Command Centre escalated: ${fromOrg.name} had not acknowledged after ${waitedS} s`
+        : `${fromOrg.name} did not acknowledge in ${Math.round(ackTimeoutS(c.category, c.urgency))} s`
+    const whyUr = why === 'declined' ? `${fromOrg.name} نہیں آ سکتا`
+      : why === 'command' ? `کمانڈ سینٹر نے آگے بھیجا: ${fromOrg.name} نے ${waitedS} سیکنڈ میں جواب نہیں دیا`
+        : `${fromOrg.name} نے ${Math.round(ackTimeoutS(c.category, c.urgency))} سیکنڈ میں جواب نہیں دیا`
     const commandIds = await commandUserIds()
 
     const noUnit = async (reason: string): Promise<EscalationResult> => {
@@ -1160,8 +1218,17 @@ export async function escalateAssignment(row: OverdueRow, why: 'timeout' | 'decl
     // a replacement of the same type first, then the playbook order
     const sameType = cands.filter((x) => x.org_type === fromOrg.org_type)
     const pool = sameType.length ? sameType : cands
-    const scoring = await buildScoring(pool, point, { id: c.id, category, attributes: c.attributes, title_en: c.title_en, summary_en: c.summary_en })
-    const next = pickUnits(pool, category, { isPrivate: Boolean(c.is_private), scoring })[0]
+    const scoringOf = (units: Candidate[], budgetMs?: number) =>
+      buildScoring(units, point, { id: c.id, category, attributes: c.attributes, title_en: c.title_en, summary_en: c.summary_en }, budgetMs)
+    let next: Picked | undefined = pickUnits(pool, category, { isPrivate: Boolean(c.is_private), scoring: await scoringOf(pool) })[0]
+    if (!next) {
+      // judge session with one demo unit per type (Islamabad mode): a temporary backup unit of the same type
+      const backup = await demoBackupUnit(c, fromOrg.org_type, point, assigned)
+      if (backup) {
+        pool.push(backup)
+        next = pickUnits([backup], category, { scoring: await scoringOf([backup], DISPATCH_FIRST_SCORING_MS) })[0]
+      }
+    }
     if (!next) return await noUnit('No other unit covers this point.')
     next.reason_en = `Escalated: ${whyEn}. ${next.reason_en}`
     next.reason_ur = `آگے بھیجا گیا: ${whyUr}۔ ${next.reason_ur}`
@@ -1181,13 +1248,15 @@ export async function escalateAssignment(row: OverdueRow, why: 'timeout' | 'decl
     const cards = await actionCardsFor(c.id)
     tellReporters(c.id, cards, new Set([row.assignment_id, ...inserted.map((a) => a.id)]), 'escalated')
     trace({
-      agent: 'dispatch', step: 'escalate', cluster_id: c.id, report_id: row.report_id, public: true,
+      agent: why === 'command' ? 'command_advisor' : 'dispatch', step: 'escalate', cluster_id: c.id, report_id: row.report_id, public: true,
       input_summary: `${fromOrg.name}: ${why === 'declined' ? 'declined' : 'no acknowledgement'}`,
       output_summary: `${next.org_name} alerted (level ${level})`,
-      reason: `${whyEn}. Escalation timers are code (critical/high 60 s, medium 5 min, low/food 10 min).`,
+      reason: why === 'command'
+        ? `${whyEn}. Next-best action accepted by the Command Centre: the nearest unit of the same type not yet alerted. The first unit stays alerted.`
+        : `${whyEn}. Escalation timers are code (critical/high 60 s, medium 5 min, low/food 10 min).`,
       data: { from_org_id: row.org_id, to_org_id: next.org_id, level, why, candidates: pool.slice(0, 6).map((x) => ({ org_id: x.org_id, name: x.org_name, org_type: x.org_type, distance_m: Math.round(x.distance_m) })) },
     })
-    return { cluster_id: c.id, from_org_id: row.org_id, to_org_id: next.org_id, level }
+    return { cluster_id: c.id, from_org_id: row.org_id, to_org_id: next.org_id, to_org_name: next.org_name, level }
   } catch (e) {
     console.error('[escalate] failed', row.assignment_id, errMsg(e))
     return null

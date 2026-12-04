@@ -559,11 +559,14 @@ function sanitizePhotoClass(raw: unknown, hint: Category | undefined): PhotoClas
 /**
  * Photo-first classification (one vision call, detail 'auto'): category + relevance + food type / servings.
  * Used by photo-only and photo + voice reports; a text / category hint only steers ambiguous photos.
+ * `fast` (the report path, pin < 5 s): MODELS.fast with effort 'none' — measured 2.2-2.5 s vs 5.3-9.7 s for
+ * MODELS.vision on a food photo, same category / food type, servings within the estimate range (QA 2026-12-04).
+ * The background retry keeps the stronger vision model.
  */
 export async function classifyPhoto(
   image: InputImage | InputImage[],
   hints: { text?: string; categoryHint?: Category } = {},
-  o: { timeoutMs?: number } = {},
+  o: { timeoutMs?: number; fast?: boolean } = {},
 ): Promise<{ value: PhotoClass; meta: AiMeta }> {
   const urls = (Array.isArray(image) ? image : [image]).map((i) => i?.url).filter((u): u is string => typeof u === 'string' && /^(https?:|data:image\/)/.test(u)).slice(0, 3)
   if (!urls.length) throw new AiError('vision', 'no usable image URLs')
@@ -576,12 +579,12 @@ export async function classifyPhoto(
     { type: 'input_text', text: lines.join('\n') },
     ...urls.map((u): InputContent => ({ type: 'input_image', image_url: u, detail: 'auto' })),
   ]
-  const { value, meta } = await withFallback('vision', MODELS.vision, async (model) => {
+  const { value, meta } = await withFallback('vision', o.fast ? MODELS.fast : MODELS.vision, async (model) => {
     const { data } = await responsesJson(model, PHOTO_CLASS_INSTRUCTIONS, content, 'photo_class', PHOTO_CLASS_SCHEMA, {
       timeoutMs: o.timeoutMs ?? AI_TIMEOUT_MS.vision,
       label: `vision_class:${model}`,
       maxOutputTokens: 2000,
-      effort: EFFORT.vision,
+      effort: o.fast ? EFFORT.fast : EFFORT.vision,
     })
     return sanitizePhotoClass(data, hints.categoryHint)
   })

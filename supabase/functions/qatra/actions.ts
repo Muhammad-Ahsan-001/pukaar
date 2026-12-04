@@ -40,6 +40,11 @@ function uiLang(body: Body): 'ur' | 'en' {
   return body.ui_language === 'en' ? 'en' : 'ur'
 }
 
+/** 'An O- donor' / 'A B+ donor' / 'A compatible donor' (English article by sound). */
+function aDonor(group: string): string {
+  return `${/^(A|AB|O)[+-]$/.test(group) ? 'An' : 'A'} ${group} donor`
+}
+
 function agentFor(row: RequestRow): 'qatra' | 'care_coordinator' {
   return row.source === 'care_coordinator' ? 'care_coordinator' : 'qatra'
 }
@@ -411,14 +416,14 @@ export async function actionRespond(user: User, body: Body) {
   const etaMin = eta != null ? Math.max(1, Math.round(eta / 60)) : null
   trace({
     agent: agentFor(row), step: 'donor_accept', blood_request_id: row.id, cluster_id: row.related_cluster_id, public: true,
-    output_summary: `A ${donor.blood_group} donor accepted${etaMin ? ` (about ${etaMin} min away)` : ''}`,
+    output_summary: `${aDonor(donor.blood_group)} accepted${etaMin ? ` (about ${etaMin} min away)` : ''}`,
     reason: `Checked in code: ${donor.blood_group} can give to ${row.blood_group}; last donation 90+ days ago.`,
   })
   const etaEn = etaMin ? ` · about ${etaMin} min` : ''
   const etaUr = etaMin ? ` · تقریباً ${etaMin} منٹ` : ''
   await Promise.all([
     notifyRequester(fresh, {
-      title_en: `A ${donor.blood_group} donor is coming`,
+      title_en: `${aDonor(donor.blood_group)} is coming`,
       title_ur: `ایک ${donor.blood_group} ڈونر آ رہا ہے`,
       body_en: `On the way to ${row.hospital_name ?? 'the hospital'}${etaEn}.`,
       body_ur: `${row.hospital_name ?? 'ہسپتال'} کی طرف روانہ${etaUr}۔`,
@@ -460,7 +465,7 @@ export async function actionArrived(user: User, body: Body) {
   const g = String((groups.data as { blood_group?: string } | null)?.blood_group ?? '')
   trace({
     agent: agentFor(row), step: 'donor_arrived', blood_request_id: row.id, cluster_id: row.related_cluster_id, public: true,
-    output_summary: `A ${g || 'compatible'} donor reached ${row.hospital_name ?? 'the hospital'}`,
+    output_summary: `${aDonor(g || 'compatible')} reached ${row.hospital_name ?? 'the hospital'}`,
   })
   const fresh = (await loadRow(row.id)) ?? row
   await Promise.all([
@@ -614,7 +619,7 @@ export async function actionHospitalQueue(req: Request, user: User) {
   // keep requests moving (next batch after 3 min without a yes, expiry) — after the response
   background(Promise.all(list.filter((r) => OPEN.has(r.status) || r.status === 'held').slice(0, 10).map((r) => upkeep(r))))
 
-  const { data: respData } = await admin.from('blood_donor_responses').select(RESP_COLS).in('request_id', ids).order('notified_at', { ascending: true })
+  const { data: respData } = await admin.from('blood_donor_responses').select(RESP_COLS).in('request_id', ids).order('notified_at', { ascending: true }).order('id', { ascending: true })
   const resp = (respData ?? []) as unknown as ResponseRow[]
   const responses = await responseViews(resp, { withLocation: true })
   const counts = new Map<string, Record<string, number>>()

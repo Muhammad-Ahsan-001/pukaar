@@ -63,6 +63,27 @@ export default function HamdardPage() {
     () => s.ui.filter((u): u is Extract<ToolUi, { type: 'location_confirm' }> => u.type === 'location_confirm'),
     [s.ui],
   )
+
+  // Keep the newest turn AND the cards under it on screen: the cards (what Hamdard understood, who has been told)
+  // render below the transcript, so scrolling only to the last bubble left them below the fold. Scroll to the bottom,
+  // but never past the top of the newest bubble. A pending location card scrolls itself (IntoView).
+  const mainRef = useRef<HTMLElement>(null)
+  const lastTurn = s.turns[s.turns.length - 1]
+  const uiKey = useMemo(() => JSON.stringify(s.ui).length, [s.ui])
+  const scrollKey = `${s.turns.length}:${lastTurn?.text.length ?? 0}:${s.ui.length}:${uiKey}`
+  const locationPending = locationReqs.length > 0
+  useEffect(() => {
+    const el = mainRef.current
+    if (!el || locationPending) return
+    const id = requestAnimationFrame(() => {
+      const bubbles = el.querySelectorAll<HTMLElement>('[data-turn]')
+      const newest = bubbles[bubbles.length - 1]
+      const bottom = el.scrollHeight - el.clientHeight
+      const cap = newest ? newest.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 12 : bottom
+      el.scrollTo({ top: Math.max(0, Math.min(bottom, cap)), behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [scrollKey, locationPending])
   const voiceMode = s.mode !== 'text' && !s.silent
   const ended = !s.started && hasTurns && s.status !== 'error'
   const showComposer = !voiceMode || composerOpen
@@ -119,7 +140,7 @@ export default function HamdardPage() {
       </header>
 
       {/* ---- conversation */}
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
           {category && (
             <div className="flex items-center gap-2 self-center rounded-full bg-white px-3 py-1.5 shadow-sm ring-1 ring-slate-200">
@@ -174,7 +195,7 @@ export default function HamdardPage() {
             </div>
           )}
 
-          {hasTurns && <TranscriptBubbles turns={s.turns} />}
+          {hasTurns && <TranscriptBubbles turns={s.turns} autoScroll={false} />}
 
           <ToolUiCards ui={s.ui} reportId={s.reportId} clusterId={s.clusterId} links={s.links} />
 
